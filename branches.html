@@ -87,13 +87,14 @@ function setupGamepad(){
  #preview-pad{display:none}
  html.preview-full body>header,html.preview-full main>aside{display:none}
  html.preview-full main,html.preview-full main>section{width:100%;height:100dvh;display:grid;grid-template-columns:1fr}
- html.preview-full #hint{padding-inline:70px}
  html.pad-on,html.pad-on body{overflow:hidden;overscroll-behavior:none}
  html.pad-on body{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100dvh}
  html.pad-on body>header,html.pad-on main>aside,html.pad-on main footer{display:none}
  html.pad-on main{display:block;height:100%;min-height:0}
  html.pad-on main>section{height:100%;grid-template-rows:auto minmax(0,1fr)}
  html.pad-on #hint{min-height:36px;font-size:12px;padding:7px 12px;display:grid;place-items:center}
+ html.preview-full #hint{display:none}
+ html.preview-full main>section{grid-template-rows:minmax(0,1fr) auto}
 
  html.pad-on main>aside.pad-open{display:flex;position:fixed;inset:0 0 var(--pad-height);z-index:5;overflow:auto}
 
