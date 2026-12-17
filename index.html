@@ -6,7 +6,7 @@
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#ffbf62;--line:#30353c;--muted:#a2abb5}
-body{margin:0;background:#101318;color:#edf0f3;font:14px system-ui,sans-serif}
+body{margin:0;background:#b00000;color:#edf0f3;font:14px system-ui,sans-serif}
 header,footer,.row,summary,button,.keys{display:flex;align-items:center;gap:10px}
 header{height:74px;padding:0 3vw;border-bottom:1px solid var(--line);background:#15181e}
 h1{font:bold 23px Georgia;letter-spacing:3px;margin:0}
@@ -21,7 +21,7 @@ header a:hover{text-decoration:underline}
 @media(max-width:455px){header>svg{display:none}header h1{letter-spacing:1px;font-size:13px}#reset svg{display:none}}
 svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 main{display:grid;grid-template-columns:1fr clamp(320px,28vw,390px);height:calc(100dvh - 74px)}
-section{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;background:radial-gradient(ellipse,#19232a,transparent 71%)}
+section{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;background:radial-gradient(ellipse,#e01010,#8a0000 71%)}
 .hint{text-align:center;color:#b8c2ca;padding:18px 8px 6px;font-size:13px}
 b{color:var(--gold);font-weight:600}
 #stage{position:relative}
@@ -825,7 +825,7 @@ function updatePanel(){
 }
 function draw(){
  const size=canvas.width;
- g.clearRect(0,0,size,size);
+ g.clearRect(0,0,size,size);g.fillStyle="#c00000";g.fillRect(0,0,size,size);
  g.save();g.translate(size/2,size/2);
  const scale=(size-14)/320;
  g.scale(scale,scale);
