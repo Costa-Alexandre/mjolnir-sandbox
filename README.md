@@ -14,6 +14,7 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 | --- | --- |
 | ← → ou A D | Andar |
 | Espaço | Pular |
+| J (carga dourada) + Espaço | Salto dourado: o dobro da altura, com raios em volta de Thor |
 | J | Golpear ou segurar para carregar |
 | K | Consagrar a pedra |
 | 1 | Equipar ou retirar as luvas. Retirá-las solta o martelo |
