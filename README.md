@@ -13,8 +13,9 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 | Tecla | Ação |
 | --- | --- |
 | ← → ou A D | Andar |
-| Espaço | Pular |
-| J (carga dourada) + Espaço | Salto dourado: o dobro da altura, com raios em volta de Thor |
+| Espaço | Pular (toque rápido) |
+| Segurar Espaço | Salto dourado: com ouro na reserva, segure até os raios se formarem e solte para saltar o dobro da altura |
+| ← → no ar | Controlar a direção do pulo |
 | J | Golpear ou segurar para carregar |
 | K | Consagrar a pedra |
 | 1 | Equipar ou retirar as luvas. Retirá-las solta o martelo |

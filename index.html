@@ -133,10 +133,12 @@ const groups={
  ['gravity','Gravidade',750,200,1600,25,'px/s²'],
  ['jump','Altura do pulo',50,15,200,1,'px'],
  ['superJump','Salto dourado',2,1,3,.1,'×'],
+ ['leapCharge','Tempo para o salto dourado',.5,.2,2,.05,'s'],
+ ['leapCost','Custo do salto dourado',50,0,100,5,'%'],
  ['speed','Velocidade de andar',96,40,250,2,'px/s'],
  ['accel','Aceleração',650,100,2000,25,'px/s²'],
  ['brake','Frenagem',850,100,2000,25,'px/s²'],
- ['air','Controle no ar',.4,0,1,.05,'×']],
+ ['air','Controle no ar',.9,0,1,.05,'×']],
  'Aterrissagem':[
  ['fall','Altura mínima',85,0,275,5,'px'],
  ['recover','Tempo de recuperação',.32,0,1,.01,'s']]
@@ -152,11 +154,13 @@ if(!saved.glovesV3){
  const previous={speed:112,jump:58,walkFactor:oldFactor,jumpFactor:oldFactor};
  for(const [key,value] of Object.entries(previous))if(saved[key]===value)delete saved[key];
 }
+// Air control became stronger with the golden leap.
+if(!saved.airV2&&saved.air===.4)delete saved.air;
 if(!saved.ritualV2){
  if(saved.ritual===1)delete saved.ritual;
  if(saved.fill===5)delete saved.fill;
 }
-function save(){try{localStorage.setItem(storageKey,JSON.stringify({...cfg,glovesV3:true,ritualV2:true}))}catch{}}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify({...cfg,glovesV3:true,ritualV2:true,airV2:true}))}catch{}}
 function bind(parent,key,name,value,min,max,step,unit){
  const toggle=typeof value==='boolean', label=document.createElement('label');
  label.className=toggle?'row':'slider';
@@ -199,7 +203,7 @@ let hammer,bolt,p,orientation,rotation,swing,particles,shake,flash,tick;
 function reset(){
  hammer=null;
  p={reserveTier:1,pulse:0,ownsGloves:true,gloves:true,belt:true,blue:cfg.blueMax,gold:0,regenTicks:0,ritual:0,strain:0,damage:null,energy:0,limit:0,
-    x:0,y:H,vx:0,vy:0,dir:1,ground:true,landedHit:-Infinity,peak:H,lock:0,prep:0,held:false,charge:0,stride:0,super:0,superPrep:false};
+    x:0,y:H,vx:0,vy:0,dir:1,ground:true,landedHit:-Infinity,peak:H,lock:0,prep:0,held:false,charge:0,stride:0,super:0,superPrep:false,jumpHold:0};
  orientation=tick=shake=flash=0;
  bolt=null;particles=[]; swing=rotation=null;keys.clear();queue.length=0;
  $('#ownsGloves').checked=true;
@@ -237,7 +241,7 @@ function keyboard(e){
  }else if(keys.delete(e.code)&&a==='hit'&&!down(a))queue.push('release');
 }
 addEventListener('keydown',keyboard);addEventListener('keyup',keyboard);
-addEventListener('blur',()=>{keys.clear();queue.length=0;cancelCharge();p.ritual=0});
+addEventListener('blur',()=>{keys.clear();queue.length=0;cancelCharge();p.ritual=p.jumpHold=0});
 document.addEventListener('pointerup',e=>e.target.closest('button,input,summary')?.blur());
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 const available=()=>p.blue+(p.belt?p.gold:0);
@@ -362,16 +366,24 @@ function simulate(){
  for(const a of events){
    if(swing)break;
    if(a==='jump'&&p.ground&&!p.prep){
-     // Golden charge (above 100%) turns the jump into a lightning leap.
-     p.superPrep=p.held&&p.energy>100&&spend(p.energy);
-     if(p.charge)burst(p.x,H,p.superPrep?34:20,p.limit<100?'#9ca8af':p.energy>100?gold:blue,p.superPrep?4:3);
-     cancelCharge();p.prep=5;
+     if(p.charge)burst(p.x,H,20,p.limit<100?'#9ca8af':p.energy>100?gold:blue,3);
+     // Space is held: a tap jumps normally, a full hold becomes the golden leap.
+     cancelCharge();p.jumpHold=1;
    }
    if(a==='hit'&&!hammer){
+     p.jumpHold=0;
      if(p.ground&&!p.prep)beginCharge();
      else startSwing();
    }
    if(a==='release'&&p.held)startSwing();
+ }
+ if(p.jumpHold){
+   if(!p.ground||swing)p.jumpHold=0;
+   else if(down('jump'))p.jumpHold++;
+   else{
+     p.superPrep=leapReady()&&(p.gold-=cfg.leapCost,true);
+     p.prep=p.superPrep?2:5;p.jumpHold=0;
+   }
  }
  if(p.prep>0 && --p.prep===0){
    p.ground=false;p.peak=H;
@@ -381,10 +393,12 @@ function simulate(){
    p.superPrep=false;
  }
  if(!swing||!p.ground){
+   const planted=p.jumpHold>cfg.tap*60;
    const axis=Number(down('right'))-Number(down('left'));
+   if(planted&&axis)p.dir=axis;
    if(axis&&!swing)p.dir=axis;
-   const target=axis*cfg.speed*(p.gloves?cfg.walkFactor:1);
-   const delta=(axis?cfg.accel:cfg.brake)*dt*(p.ground?1:axis?cfg.air:0);
+   const target=planted?0:axis*cfg.speed*(p.gloves?cfg.walkFactor:1);
+   const delta=(axis&&!planted?cfg.accel:cfg.brake)*dt*(p.ground?1:axis?cfg.air:0);
    p.vx+=clamp(target-p.vx,-delta,delta);
    p.x=clamp(p.x+p.vx*dt,W-H,H-W);
    if(Math.abs(p.x)===H-W)p.vx=0;
@@ -404,6 +418,8 @@ function simulate(){
    }
  }
 }
+const canLeap=()=>p.belt&&p.gold>=cfg.leapCost-1e-8;
+const leapReady=()=>canLeap()&&p.jumpHold>=cfg.leapCharge*60;
 const overStone=()=>!rotation&&orientation===0&&p.ground&&Math.abs(p.x)<=30;
 const nearHammer=()=>hammer&&Math.hypot(p.x-hammer.x,p.y-7-hammer.y)<=22;
 function drop(){
@@ -675,7 +691,7 @@ function hero(){
  const electric=level===2||p.energy>100?gold:blue;
  const beltPower=p.belt?p.gold/cfg.goldMax:0;
  const walk=p.ground&&!swing&&!p.prep&&Math.abs(p.vx)>1?Math.round(Math.sin(p.stride)*3):0;
- const crouch=p.strain?5+Math.round(2*Math.sin(tick)):p.lock?Math.ceil(10*p.lock/p.duration):p.prep?[0,2,4,4,2][p.prep]:walk?1:0;
+ const crouch=p.strain?5+Math.round(2*Math.sin(tick)):p.lock?Math.ceil(10*p.lock/p.duration):p.prep?[0,2,4,4,2][p.prep]:p.jumpHold>cfg.tap*60?3:walk?1:0;
  const ink='#0b1019',steel='#8eabbb',ice='#e0f6ff';
  rect(-7+walk,-5,6,5,ink);rect(2-walk,-5,6,5,ink);
  rect(-6+walk,-4,5,3,'#76503d');rect(3-walk,-4,5,3,'#986447');
@@ -757,12 +773,20 @@ function drawHammer(){
  g.restore();
 }
 function drawLeapAura(){
- if(!p.super||p.ground)return;
+ const tap=cfg.tap*60, holding=p.jumpHold>tap&&p.ground;
+ if(holding&&!canLeap()){
+   // Not enough gold: a faint grey spark tells the hold will be a normal jump.
+   if(tick%8<4)rect(p.x-1,p.y-P-4,2,2,'#a2aab2');
+   return;
+ }
+ const progress=holding?Math.min(1,(p.jumpHold-tap)/(cfg.leapCharge*60-tap)):1;
+ if(!holding&&(!p.super||p.ground))return;
  g.save();g.translate(p.x,p.y-P/2);
- const flicker=tick%4<2;
- glow(0,0,30,'#ffb32d'+(flicker?'70':'50'));
+ const flicker=tick%4<2, full=progress>=1;
+ if(holding&&!full)g.globalAlpha=.25+.5*progress;
+ glow(0,0,18+12*progress,'#ffb32d'+(flicker||!full?'70':'50'));
  // Short jagged arcs orbit Thor while the golden leap lasts.
- for(let i=0;i<5;i++){
+ for(let i=0;i<Math.ceil(5*progress);i++){
    const a=tick*.35+i*Math.PI*2/5, r=17+(tick*3+i*5)%4;
    const x=Math.cos(a)*r, y=Math.sin(a)*r*1.15, j=(tick+i)%3-1;
    const path=[x,y,x*.7+4*j,y*.7-3,x*.45-3*j,y*.45+2,x*.25,y*.25];
@@ -842,7 +866,7 @@ function updatePanel(){
  write('#hint',p.strain?'Sem as luvas, Thor não consegue erguer Mjölnir.':
    hammer?nearHammer()?(!p.ownsGloves?'J ou K · Tentar erguer Mjölnir sem luvas':p.gloves?'J ou K · Pegar Mjölnir':'J ou K · Equipar as luvas e pegar Mjölnir'):'Aproxime-se de Mjölnir e pressione J ou K para pegá-lo.':
    p.ritual?(p.gold>=cfg.goldMax?'Reserva dourada completa':p.ritual<=cfg.ritual*60?'Consagrando a pedra…':'Enchendo a reserva dourada…'):
-   p.held&&p.ground&&p.energy>100?(ready()===2?'Solte para 180° · Espaço para o salto dourado':'Segure para 180° · Espaço para o salto dourado'):
+   p.jumpHold>cfg.tap*60?(!canLeap()?'Sem ouro suficiente: o pulo será normal.':leapReady()?'Solte Espaço para o salto dourado!':'Continue segurando Espaço…'):
    p.held?(p.limit<100?'Recuperando energia para girar…':ready()===2?'Solte para o golpe de 180°':ready()?(p.limit===200?'Solte para 90° ou continue segurando para 180°':'Solte para o golpe de 90°'):'Carregando…'):
    overStone()&&p.belt&&p.gold<cfg.goldMax?'Segure K sobre a pedra para encher a reserva dourada.':
    'Segure J e solte de frente para um canto inferior para girar a sala.');
