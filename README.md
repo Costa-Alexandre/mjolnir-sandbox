@@ -14,7 +14,7 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 | --- | --- |
 | ← → ou A D | Andar |
 | Espaço | Pular (toque rápido) |
-| Segurar Espaço | Salto dourado: com ouro na reserva, segure até os raios se formarem e solte para saltar o dobro da altura |
+| Segurar Espaço | Salto dourado: com ouro na reserva, Thor ergue Mjölnir e o raio se forma no martelo. Solte para saltar o dobro da altura, flutuando mais tempo no ar |
 | ← → no ar | Controlar a direção do pulo |
 | J | Golpear ou segurar para carregar |
 | K | Consagrar a pedra |

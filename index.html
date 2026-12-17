@@ -135,6 +135,7 @@ const groups={
  ['superJump','Salto dourado',2,1,3,.1,'×'],
  ['leapCharge','Tempo para o salto dourado',.5,.2,2,.05,'s'],
  ['leapCost','Custo do salto dourado',50,0,100,5,'%'],
+ ['leapFloat','Flutuação do salto dourado',1.6,1,3,.1,'× tempo'],
  ['speed','Velocidade de andar',96,40,250,2,'px/s'],
  ['accel','Aceleração',650,100,2000,25,'px/s²'],
  ['brake','Frenagem',850,100,2000,25,'px/s²'],
@@ -388,7 +389,8 @@ function simulate(){
  if(p.prep>0 && --p.prep===0){
    p.ground=false;p.peak=H;
    const boost=p.superPrep?cfg.superJump:1;
-   p.vy=-Math.sqrt(2*cfg.gravity*cfg.jump*(p.gloves?cfg.jumpFactor:1)*boost);
+   if(p.superPrep)p.super=1;
+   p.vy=-Math.sqrt(2*gravity()*cfg.jump*(p.gloves?cfg.jumpFactor:1)*boost);
    if(p.superPrep){p.super=1;shake=4;flash=4;burst(p.x,H,26,gold,4);burst(p.x,H,14,'#fff4ad',2)}
    p.superPrep=false;
  }
@@ -405,7 +407,8 @@ function simulate(){
    p.stride+=Math.abs(p.vx)*dt*.38;
  }else p.vx=0;
  if(!p.ground){
-   p.y+=p.vy*dt+.5*cfg.gravity*dt*dt;p.vy+=cfg.gravity*dt;
+   const fall=gravity();
+   p.y+=p.vy*dt+.5*fall*dt*dt;p.vy+=fall*dt;
    if(p.y<P-H){p.y=P-H;p.vy=0}
    p.peak=Math.min(p.peak,p.y);
    if(p.y>=H)land();
@@ -418,6 +421,8 @@ function simulate(){
    }
  }
 }
+// The golden leap keeps its height but lightning slows the whole arc.
+const gravity=()=>p.super?cfg.gravity/(cfg.leapFloat*cfg.leapFloat):cfg.gravity;
 const canLeap=()=>p.belt&&p.gold>=cfg.leapCost-1e-8;
 const leapReady=()=>canLeap()&&p.jumpHold>=cfg.leapCharge*60;
 const overStone=()=>!rotation&&orientation===0&&p.ground&&Math.abs(p.x)<=30;
@@ -725,7 +730,10 @@ function hero(){
  const age=swing?.air?Math.min(8,swing.age):swing?.age??(r?8+tick-r.impactTick:landingAge<8?8+landingAge:0);
  const lift=swing?.lift??Math.min(1,(p.ritual||p.charge)/6);
  const corner=swing?.corner??!!r;
- const [head,hy,grip,handY]=p.ritual?[-6,-35,-5,-27]:hammerPose(age,lift,gap,corner,p.held);
+ const tapTicks=cfg.tap*60, leapCharging=p.jumpHold>tapTicks&&p.ground&&canLeap();
+ const leaping=p.super&&!p.ground&&!swing;
+ const leapPower=leaping?1:leapCharging?Math.min(1,(p.jumpHold-tapTicks)/(cfg.leapCharge*60-tapTicks)):0;
+ const [head,hy,grip,handY]=p.ritual?[-6,-35,-5,-27]:leapCharging||leaping?[2,-38,1,-29]:hammerPose(age,lift,gap,corner,p.held);
  const back=gap-2*H;
  const hx=Math.max(back+6,head),handX=Math.max(back+3,grip);
  if(p.prep)g.translate(0,crouch/2);
@@ -753,6 +761,7 @@ function hero(){
      line(electric,1.5,hx,hy,hx+10*i,hy-3,hx+7*i,hy-6,hx+(12+n)*i,hy-12);
    }
  }
+ if(leapPower)hammerLightning(hx,hy,leapPower,leaping);
  g.translate(hx,hy);g.rotate(Math.atan2(handY-hy,handX-hx)+Math.PI/2);
  rect(-7,-5,14,10,level?electric:ink);rect(-6,-4,12,8,steel);
  rect(-6,-4,12,2,ice);rect(-4,-2,8,6,'#465b73');rect(-1,-2,2,4,level?electric:steel);
@@ -773,27 +782,25 @@ function drawHammer(){
  g.restore();
 }
 function drawLeapAura(){
- const tap=cfg.tap*60, holding=p.jumpHold>tap&&p.ground;
- if(holding&&!canLeap()){
+ if(p.jumpHold>cfg.tap*60&&p.ground&&!canLeap()){
    // Not enough gold: a faint grey spark tells the hold will be a normal jump.
    if(tick%8<4)rect(p.x-1,p.y-P-4,2,2,'#a2aab2');
-   return;
  }
- const progress=holding?Math.min(1,(p.jumpHold-tap)/(cfg.leapCharge*60-tap)):1;
- if(!holding&&(!p.super||p.ground))return;
- g.save();g.translate(p.x,p.y-P/2);
- const flicker=tick%4<2, full=progress>=1;
- if(holding&&!full)g.globalAlpha=.25+.5*progress;
- glow(0,0,18+12*progress,'#ffb32d'+(flicker||!full?'70':'50'));
- // Short jagged arcs orbit Thor while the golden leap lasts.
- for(let i=0;i<Math.ceil(5*progress);i++){
-   const a=tick*.35+i*Math.PI*2/5, r=17+(tick*3+i*5)%4;
-   const x=Math.cos(a)*r, y=Math.sin(a)*r*1.15, j=(tick+i)%3-1;
-   const path=[x,y,x*.7+4*j,y*.7-3,x*.45-3*j,y*.45+2,x*.25,y*.25];
-   line(gold+'55',4,...path);line(flicker?'#fff4ad':gold,1.5,...path);
+}
+function hammerLightning(hx,hy,power,leaping){
+ // Bolts fork upward from Mjölnir; the leap adds a long strike that pulls Thor up.
+ const flicker=tick%4<2, seed=Math.floor(tick/3);
+ glow(hx,hy,14+16*power,'#ffb32d'+(flicker?'90':'60'));
+ const bolts=leaping?[[-90,70],[-62,30],[-118,30],[-35,18],[-145,18]]:[[-90,10+34*power],[-55,8+16*power],[-125,8+16*power]];
+ for(let k=0;k<bolts.length;k++){
+   const [deg,length]=bolts[k], a=deg*Math.PI/180, steps=Math.max(2,Math.round(length/9));
+   const path=[hx,hy];
+   for(let i=1;i<=steps;i++){
+     const d=length*i/steps, jitter=i===steps?0:((seed*13+i*7+k*5)%9)-4;
+     path.push(hx+Math.cos(a)*d-Math.sin(a)*jitter,hy+Math.sin(a)*d+Math.cos(a)*jitter);
+   }
+   line(gold+'44',5,...path);line(gold,2,...path);line(flicker?'#fffef3':'#fff4ad',.8,...path);
  }
- g.restore();
- if(tick%2===0)particles.push({x:p.x+(tick*7%15)-7,y:p.y-((tick*5)%P),vx:0,vy:.6,life:12,color:tick%4?gold:'#fff4ad'});
 }
 function drawEnergy(){
  if(!p.held&&!p.ritual)return;
