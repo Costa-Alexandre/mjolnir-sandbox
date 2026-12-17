@@ -26,3 +26,11 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 Use **Baixar HTML** na página do jogo para salvar uma cópia completa. Abra o arquivo no navegador para jogar offline ou edite-o em um editor de texto para experimentar mudanças.
 
 Toda a física, a arte em Canvas 2D e a interface estão em [index.html](index.html). Não há dependências externas nem etapa de compilação. O painel permite ajustar os parâmetros ao vivo e salvá-los no próprio navegador.
+
+## Testar branches
+
+[Escolher um branch e jogar](https://costa-alexandre.github.io/mjolnir-sandbox/branches.html)
+
+Crie um branch a partir de `main` e envie suas mudanças no arquivo `index.html`. Mantenha o jogo em um único HTML com os recursos incorporados. A prévia roda isolada, sem acesso ao armazenamento da página principal ou a arquivos externos.
+
+Clique em **Jogar** para carregar o último commit e em **Copiar link** para compartilhar a versão. O link acompanha as próximas atualizações do branch. Para propor uma mudança no jogo principal, abra um pull request.
