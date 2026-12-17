@@ -137,6 +137,7 @@ const groups={
  ['leapFloat','Flutuação do salto do raio',1.6,1,3,.1,'× tempo'],
  ['poundHang','Pausa antes do golpe no chão',.25,0,1,.05,'s'],
  ['poundSpeed','Velocidade do golpe no chão',520,200,1200,20,'px/s'],
+ ['poundCorner','Canto do golpe no chão',24,0,60,2,'px'],
  ['speed','Velocidade de andar',96,40,250,2,'px/s'],
  ['accel','Aceleração',650,100,2000,25,'px/s²'],
  ['brake','Frenagem',850,100,2000,25,'px/s²'],
@@ -325,6 +326,13 @@ function land(){
    p.pound=null;p.slam={x:p.x+10*p.dir,start:tick,dir:p.dir};
    shake=14;flash=8;p.vx=0;p.lock=p.duration=12;
    burst(p.x+10*p.dir,H,40,gold,5);burst(p.x+10*p.dir,H,24,'#fff4ad',3);burst(p.x,H,24,'#b3a995',4);
+   const side=Math.sign(p.x)||p.dir;
+   if(H-W-Math.abs(p.x)<=cfg.poundCorner){
+     // Landing the pound beside a lower corner turns the room 90° toward that wall.
+     p.dir=side;p.lock=0;p.vx=p.vy=0;p.ground=false;p.peak=p.y;
+     bolt={x:side*H,dir:side,level:1,start:tick,angle:orientation};
+     rotation={impactTick:tick,start:orientation,sign:side,level:1,attached:cfg.attached,wait:Math.round(cfg.stop*60)+6,t:0,x:p.x,y:p.y-P/2};
+   }
  }else if(leap)burst(p.x,H,18,gold,3);
  if(H-p.peak>=cfg.fall&&!leap){
    p.lock=p.duration=Math.round(cfg.recover*60);p.vx=0;shake=5;
