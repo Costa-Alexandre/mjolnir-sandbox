@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
 <title>Mjölnir · Testar branches</title>
 <style>
 *{box-sizing:border-box}
@@ -18,6 +18,26 @@ button{background:#ffc361;color:#171c22;font-weight:650;border-color:#ffc361}
 iframe{border:0;flex:1;width:100%;min-height:0}
 #intro{max-width:560px;margin:12vh auto;padding:24px;line-height:1.6}
 h1{font: bold 28px Georgia}
+
+[hidden]{display:none!important}
+#touch,#full{background:#242d38;color:#eef1f4;border-color:#46515e}
+#touch[aria-pressed=true]{color:#8ceefd;border-color:#38899b}
+body.expanded header{justify-content:space-between;padding:3px 8px;background:#101318;border:0}
+body.expanded header>:not(#full){display:none}
+body.expanded #full{font-size:13px;padding:8px 12px}
+body{padding-top:env(safe-area-inset-top);overscroll-behavior:none}
+body.expanded header::before{content:'MJÖLNIR';font:bold 14px Georgia;letter-spacing:2px;color:#ffc361}
+@media(max-width:850px){
+ header,form{gap:6px;font-size:12px}
+ header{padding:6px 8px;justify-content:center}
+ header>a:first-child,form label{display:none}
+ header form{width:100%}
+ header select{flex:1;max-width:none;min-width:0}
+ header button,header select{padding:8px;font-size:12px}
+ header #commit{font:11px monospace}
+ header #status{font-size:11px;text-align:center;margin:0}
+ #status:empty{display:none}
+}
 </style>
 <header>
 <a href="./">← Jogo principal</a>
@@ -26,13 +46,15 @@ h1{font: bold 28px Georgia}
 <select id="branches" required></select>
 <button>Jogar</button>
 </form>
+<button id="full" hidden>Tela cheia</button>
+<button id="touch" hidden>Touch</button>
 <button id="copy" hidden>Copiar link</button>
 <a id="commit" hidden target="_blank" rel="noopener"></a>
 <span id="status" role="status">Buscando branches…</span>
 </header>
 <section id="intro">
 <h1>Testar uma versão de Mjölnir</h1>
-<p>Escolha um branch e clique em <strong>Jogar</strong>. O jogo abre aqui com o código do último commit. Use o teclado para jogar.</p>
+<p>Escolha um branch e clique em <strong>Jogar</strong>. O jogo abre aqui com o código do último commit. No celular, mova o joystick para os lados e empurre para cima para pular. Use J e K à direita.</p>
 <p>As versões são públicas e podem conter mudanças experimentais. Confira o nome do branch antes de testar.</p>
 </section>
 <iframe hidden sandbox="allow-scripts" referrerpolicy="no-referrer" title="Prévia do jogo"></iframe>
@@ -42,6 +64,167 @@ const api='https://api.github.com/repos/'+repo;
 const $=s=>document.querySelector(s);
 const menu=$('select'),frame=$('iframe'),statusText=$('#status');
 const message=text=>statusText.textContent=text;
+// Runs inside the isolated preview, so branches keep their own keyboard handlers.
+function setupGamepad(){
+ const pad=document.createElement('div');
+ pad.id='preview-pad';
+ pad.innerHTML=`
+ <div class="tools">
+   <button data-key="Digit1">Luvas</button><button data-key="Digit2">Cinto</button>
+   <button data-key="KeyR">Reiniciar</button><button id="pad-settings">Ajustes</button>
+ </div>
+ <div class="hands">
+   <div id="stick" aria-label="Mover para os lados e pular para cima">
+     <span>‹</span><span>›</span><b>↑</b><i></i>
+   </div>
+   <div class="buttons">
+     <button data-key="KeyJ">J<small>Golpe</small></button>
+     <button data-key="KeyK">K<small>Consagrar</small></button>
+   </div>
+ </div>`;
+ const style=document.createElement('style');
+ style.textContent=`
+ #preview-pad{display:none}
+ html.preview-full body>header,html.preview-full main>aside{display:none}
+ html.preview-full main,html.preview-full main>section{width:100%;height:100dvh;display:grid;grid-template-columns:1fr}
+ html.preview-full #hint{padding-inline:70px}
+ html.pad-on,html.pad-on body{overflow:hidden;overscroll-behavior:none}
+ html.pad-on body{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100dvh}
+ html.pad-on body>header,html.pad-on main>aside,html.pad-on main footer{display:none}
+ html.pad-on main{display:block;height:100%;min-height:0}
+ html.pad-on main>section{height:100%;grid-template-rows:auto minmax(0,1fr)}
+ html.pad-on #hint{min-height:36px;font-size:12px;padding:7px 12px;display:grid;place-items:center}
+
+ html.pad-on main>aside.pad-open{display:flex;position:fixed;inset:0 0 var(--pad-height);z-index:5;overflow:auto}
+
+ html.pad-on #preview-pad{
+   --diam:min(19vw,12dvh,104px);--stick:min(41vw,23dvh,198px);
+   display:flex;flex-direction:column;justify-content:space-evenly;
+   height:var(--pad-height);padding:5px 0 max(6px,env(safe-area-inset-bottom));
+   background:linear-gradient(#1b212a,#0f1217);border-top:1px solid #343d49;
+   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+   -webkit-tap-highlight-color:transparent;z-index:6
+ }
+ html.pad-on{--pad-height:clamp(174px,34dvh,350px)}
+ #preview-pad .tools,#preview-pad .hands{display:flex;align-items:center;justify-content:space-evenly}
+ #preview-pad .tools{gap:5px;width:min(96%,510px);margin:auto auto 0}
+ #preview-pad .tools button{padding:7px 3px;flex:1;font-size:12px;min-height:35px}
+ #preview-pad button{touch-action:none;box-shadow:0 3px 0 #090e14}
+ #preview-pad .hands{flex:1;gap:3vw}
+ #stick{width:var(--stick);aspect-ratio:1;border:2px solid #414b58;border-radius:50%;
+   background:radial-gradient(#303c4b,#12171f 68%);display:flex;align-items:center;
+   justify-content:space-between;position:relative;color:#a8bed2;font:32px monospace;padding:0 5px}
+ #stick i{position:absolute;inset:25%;border-radius:50%;border:2px solid #8296ab;
+   background:linear-gradient(#556779,#2c3846);box-shadow:0 5px 0 #080f18,0 6px 12px #080f1877}
+ #stick b{position:absolute;top:3%;left:50%;transform:translateX(-50%);font:600 min(5vw,3dvh,25px) system-ui;color:inherit}
+ #stick.up b{color:#69f1ff}
+ #stick.active{border-color:#59cee0}
+ #preview-pad .buttons{display:grid;grid-template-columns:repeat(2,var(--diam));gap:7px 10px}
+ #preview-pad .buttons button{width:var(--diam);height:var(--diam);border-radius:50%;
+   font:bold 21px system-ui;gap:0;flex-direction:column;border:2px solid #c79148;color:#ffd299;background:#463220;padding:0}
+ #preview-pad .buttons [data-key="KeyK"]{border-color:#4eabbc;background:#193b48;color:#94efff}
+ #preview-pad .buttons [data-key="KeyJ"]{transform:translateY(17%)}
+ #preview-pad .buttons [data-key="KeyK"]{transform:translateY(-17%)}
+ #preview-pad small{display:block;color:inherit;background:none;padding:0;letter-spacing:0;font:500 clamp(9px,2.7vw,12px) system-ui}
+ #preview-pad button.active{filter:brightness(1.7);transform:translateY(3px);box-shadow:none}
+ `;
+ document.head.append(style);
+ document.body.append(pad);
+ const root=document.documentElement,stick=pad.querySelector('#stick'),knob=stick.querySelector('i');
+ const pressed=new Map();
+ function key(code,on){
+   const keyName={KeyJ:'j',KeyK:'k',Space:' ',Digit1:'1',Digit2:'2',KeyR:'r'}[code]||code;
+   document.body.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,key:keyName,bubbles:true,cancelable:true}));
+ }
+ function release(id){
+   const input=pressed.get(id);
+   if(!input)return;
+   pressed.delete(id);
+   input.el.classList.remove('active');
+   if(input.el===stick){
+     knob.style.transform='';
+     stick.classList.remove('up');
+     if(input.up)key('Space',false);
+   }
+   if(input.code)key(input.code,false);
+ }
+ function releaseAll(){for(const id of pressed.keys())release(id)}
+ function move(e){
+   const input=pressed.get(e.pointerId);
+   if(input?.el!==stick)return;
+   const box=stick.getBoundingClientRect();
+   const x=(e.clientX-box.left-box.width/2)/(box.width*.31);
+   const y=(e.clientY-box.top-box.height/2)/(box.height*.31);
+   const radius=Math.max(1,Math.hypot(x,y));
+   knob.style.transform='translate('+x*62/radius+'%,'+y*62/radius+'%)';
+   const next=Math.abs(x)<.28?null:x<0?'ArrowLeft':'ArrowRight';
+   if(next!==input.code){
+     if(input.code)key(input.code,false);
+     input.code=next;
+     if(next)key(next,true);
+   }
+   // Re-arm only after the thumb returns toward center.
+   const up=y<(input.up?-.22:-.55);
+   if(up!==input.up){
+     input.up=up;
+     stick.classList.toggle('up',up);
+     key('Space',up);
+   }
+ }
+ pad.addEventListener('pointerdown',e=>{
+   const el=e.target.closest('[data-key],#stick');
+   if(!el||e.button!==0)return;
+   e.preventDefault();
+   if(el.classList.contains('active'))return;
+   el.setPointerCapture(e.pointerId);
+   el.classList.add('active');
+   const code=el.dataset.key;
+   pressed.set(e.pointerId,{el,code,up:false});
+   if(el===stick)move(e);
+   else key(code,true);
+ });
+ pad.addEventListener('pointermove',move);
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>release(e.pointerId));
+ pad.addEventListener('contextmenu',e=>e.preventDefault());
+ window.addEventListener('blur',releaseAll);
+ document.addEventListener('visibilitychange',releaseAll);
+ const settings=pad.querySelector('#pad-settings'),aside=document.querySelector('main>aside');
+ settings.hidden=!aside;
+ settings.onclick=()=>{
+   releaseAll();
+   settings.textContent=aside.classList.toggle('pad-open')?'Voltar':'Ajustes';
+   settings.blur();
+ };
+ window.addEventListener('message',e=>{
+   if(e.source!==parent||e.data?.type!=='mjolnir-display')return;
+   releaseAll();
+   root.classList.toggle('pad-on',e.data.touch);
+   root.classList.toggle('preview-full',e.data.full);
+   aside?.classList.remove('pad-open');settings.textContent='Ajustes';
+ });
+}
+let touch=matchMedia('(any-pointer:coarse)').matches||innerWidth<=700;
+function display(){
+ const full=document.body.classList.contains('expanded');
+ $('#full').textContent=full?'Sair ↙':'Tela cheia';
+ $('#touch').setAttribute('aria-pressed',String(touch));
+ frame.contentWindow.postMessage({type:'mjolnir-display',touch,full},'*');
+ frame.focus();
+}
+$('#touch').onclick=()=>{touch=!touch;display()};
+async function expand(){
+ const full=document.body.classList.toggle('expanded');
+ display();
+ try{
+   if(full&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+   else if(!full&&document.fullscreenElement)await document.exitFullscreen();
+ }catch{/* Keep the in-page view when native fullscreen is unavailable. */}
+}
+$('#full').onclick=expand;
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement){document.body.classList.remove('expanded');display()}
+});
+
 let loadId=0;
 async function get(path,raw=false){
  const response=await fetch(api+path,{cache:'no-store',credentials:'omit',
@@ -51,6 +234,8 @@ async function get(path,raw=false){
 }
 function clearGame(){
  loadId++;
+ $('#full').hidden=$('#touch').hidden=true;
+ document.body.classList.remove('playing');
  frame.hidden=true;frame.removeAttribute('srcdoc');
  $('#intro').hidden=false;$('#copy').hidden=true;$('#commit').hidden=true;
 }
@@ -64,12 +249,13 @@ async function play(){
    const html=await get('/contents/index.html?ref='+commit.sha,true);
    if(id!==loadId)return;
    const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'";
-   frame.onload=()=>{if(id===loadId&&!frame.hidden)frame.focus()};
-   frame.srcdoc='<!doctype html><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+html;
+   frame.onload=()=>{if(id===loadId&&!frame.hidden)display()};
+   frame.srcdoc='<!doctype html><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+html+'<script>('+setupGamepad.toString()+')()<\/script>';
    frame.hidden=false;$('#intro').hidden=true;
    $('#commit').href='https://github.com/'+repo+'/commit/'+commit.sha;
    $('#commit').textContent=commit.sha.slice(0,7);$('#commit').hidden=false;
-   $('#copy').hidden=false;message('Prévia isolada');
+   $('#copy').hidden=$('#full').hidden=$('#touch').hidden=false;
+   document.body.classList.add('playing');message('');
  }catch(e){if(id===loadId)message(e.message)}
 }
 $('form').onsubmit=e=>{
