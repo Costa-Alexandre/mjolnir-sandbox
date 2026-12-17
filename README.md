@@ -13,10 +13,10 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 | Tecla | Ação |
 | --- | --- |
 | ← → ou A D | Andar |
-| Espaço | Pular (toque rápido) |
-| Segurar Espaço | Salto dourado: com ouro na reserva, Thor ergue Mjölnir e o raio se forma no martelo. Solte para saltar o dobro da altura, flutuando mais tempo no ar |
+| Espaço | Pular |
+| Espaço no ar | Salto do raio: com ouro na reserva, gasta meia barra dourada e Mjölnir lança Thor mais alto, flutuando mais tempo |
 | ← → no ar | Controlar a direção do pulo |
-| J durante o salto dourado | Golpe no chão: Thor para no ar com o martelo nas duas mãos, mergulha e solta raios pelo chão |
+| J durante o salto do raio | Golpe no chão: Thor para no ar com o martelo nas duas mãos, mergulha e solta raios pelo chão |
 | J | Golpear ou segurar para carregar |
 | K | Consagrar a pedra |
 | 1 | Equipar ou retirar as luvas. Retirá-las solta o martelo |
