@@ -1,6 +1,6 @@
 # Mjölnir · A sala que gira
 
-[**Jogar no navegador**](https://costa-alexandre.github.io/mjolnir-sandbox/) · [Ver o código](index.html) · [Baixar ZIP](https://github.com/Costa-Alexandre/mjolnir-sandbox/archive/refs/heads/main.zip)
+[**Jogar no navegador**](https://costa-alexandre.github.io/mjolnir-sandbox/) · [Ver o código](index.html) · [Decisões de design](DECISOES.md) · [Baixar ZIP](https://github.com/Costa-Alexandre/mjolnir-sandbox/archive/refs/heads/main.zip)
 
 Um protótipo de movimento e combate em uma sala que gira. Use um teclado para jogar.
 
@@ -29,7 +29,7 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 
 Use **Baixar HTML** na página do jogo para salvar uma cópia completa. Abra o arquivo no navegador para jogar offline ou edite-o em um editor de texto para experimentar mudanças.
 
-Toda a física, a arte em Canvas 2D e a interface estão em [index.html](index.html). Não há dependências externas nem etapa de compilação. O painel permite ajustar os parâmetros ao vivo e salvá-los no próprio navegador.
+Toda a física, a arte em Canvas 2D e a interface estão em [index.html](index.html). O motivo de cada mecânica está em [DECISOES.md](DECISOES.md). Ao mudar uma mecânica, acrescente lá o que mudou e por quê. Não há dependências externas nem etapa de compilação. O painel permite ajustar os parâmetros ao vivo e salvá-los no próprio navegador.
 
 ## Publicar uma versão jogável no Pages
 
