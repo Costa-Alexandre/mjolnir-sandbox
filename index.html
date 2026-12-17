@@ -135,6 +135,8 @@ const groups={
  ['superJump','Altura do salto do raio',2,1,3,.1,'× pulo'],
  ['leapCost','Custo do salto do raio',50,0,100,5,'%'],
  ['leapFloat','Flutuação do salto do raio',1.6,1,3,.1,'× tempo'],
+ ['blueJump','Altura do pulo azul no ar',.5,.1,1,.05,'× pulo'],
+ ['blueJumpCost','Custo do pulo azul no ar',25,0,100,5,'%'],
  ['poundHang','Pausa antes do golpe no chão',.25,0,1,.05,'s'],
  ['poundSpeed','Velocidade do golpe no chão',520,200,1200,20,'px/s'],
  ['poundCorner','Canto do golpe no chão',24,0,60,2,'px'],
@@ -431,7 +433,14 @@ const canLeap=()=>p.belt&&p.gold>=cfg.leapCost-1e-8;
 function lightningJump(){
  p.airJumped=true;
  if(!canLeap()){
-   // No gold: a grey puff shows the press was heard.
+   if(p.blue>=cfg.blueJumpCost-1e-8){
+     // No gold: a weak blue hop paid from the blue reserve.
+     p.blue-=cfg.blueJumpCost;p.regenTicks=0;p.peak=p.y;
+     p.vy=-Math.sqrt(2*cfg.gravity*cfg.jump*(p.gloves?cfg.jumpFactor:1)*cfg.blueJump);
+     burst(p.x,p.y,14,blue,2);burst(p.x,p.y,6,'#e0f6ff',1.2);
+     return;
+   }
+   // No energy at all: a grey puff shows the press was heard.
    burst(p.x,p.y,10,'#a2aab2',1.5);return;
  }
  p.gold-=cfg.leapCost;p.super=1;p.peak=p.y;
@@ -935,6 +944,7 @@ function updatePanel(){
    p.ritual?(p.gold>=cfg.goldMax?'Reserva dourada completa':p.ritual<=cfg.ritual*60?'Consagrando a pedra…':'Enchendo a reserva dourada…'):
    p.super&&!p.ground&&!p.pound?'Aperte J no ar para o golpe no chão!':
    !p.ground&&!p.airJumped&&!p.pound&&canLeap()?'Espaço de novo no ar: salto do raio!':
+   !p.ground&&!p.airJumped&&!p.pound&&p.blue>=cfg.blueJumpCost?'Espaço de novo no ar: pulo azul.':
    p.held?(p.limit<100?'Recuperando energia para girar…':ready()===2?'Solte para o golpe de 180°':ready()?(p.limit===200?'Solte para 90° ou continue segurando para 180°':'Solte para o golpe de 90°'):'Carregando…'):
    overStone()&&p.belt&&p.gold<cfg.goldMax?'Segure K sobre a pedra para encher a reserva dourada.':
    'Segure J e solte de frente para um canto inferior para girar a sala.');
