@@ -371,7 +371,8 @@ function advanceSpin(){
  const dir=spin.dir,color=spinColor(),angle=spinAngle();
  const x=clamp(p.x+20*Math.sin(angle),7-H,H-7);
  const y=p.y-stoneLift(p.x,p.y)-15+4*Math.cos(angle);
- const end=clamp(x+dir*cfg.throwRange,7-H,H-7);
+ const range=cfg.throwRange*(color===gold?2:1);
+ const end=clamp(x+dir*range,7-H,H-7);
  flight={x,y,end,dir,color,angle:dir*Math.PI/2,returning:false};
  p.dir=dir;
  payAttack();
@@ -433,7 +434,7 @@ function simulate(){
    p.ground=false;p.peak=H;
    p.vy=-Math.sqrt(2*cfg.gravity*cfg.jump*(p.gloves?cfg.jumpFactor:1));
  }
- if(!swing||!p.ground){
+ if(!spin&&(!swing||!p.ground)){
    const axis=moveAxis();
    if(axis&&!swing)p.dir=axis;
    const target=axis*cfg.speed*(p.gloves?cfg.walkFactor:1);
@@ -521,6 +522,7 @@ function step(){
  }
  // Include energy recovered on this tick in the current swing.
  if(p.held&&p.ground&&!spin?.released)chargeStep();
+ if(spin)spin.readyAt=ready()?(spin.readyAt??tick):null;
  const tier=Math.floor(cap()/100);
  p.pulse=tier>p.reserveTier?16:Math.max(0,p.pulse-1);
  p.reserveTier=tier;
@@ -714,11 +716,29 @@ function drawDischarge(){
  }
  g.restore();
 }
-function chargedHammer(x,y,angle,color){
+function drawThrowCharge(){
+ const color=spinColor(),full=ready()>0;
+ const x=clamp(p.x,17-H,H-17),y=p.y-37;
+ const flash=full&&tick-spin.readyAt<8;
+ const width=full?26:Math.floor(26*p.energy/100);
+ if(full)glow(x,y,flash?22:14,color+'aa');
+ rect(x-15,y-3,30,7,'#08101d');
+ rect(x-14,y-2,28,5,full?color:'#456078');
+ rect(x-13,y-1,26,3,'#182134');
+ rect(x-13,y-1,width,3,flash?'#ffffff':color);
+ if(full){
+   rect(x-13,y-1,26,1,'#ffffff');
+   const tip=x+spin.dir*10;
+   line('#08101d',1.5,tip-spin.dir*2,y-2,tip,y,tip-spin.dir*2,y+2);
+ }
+}
+function chargedHammer(x,y,angle,color,charge=1){
+ const scale=(color===gold?1.55:1)*(charge===1?1:.32+.38*charge);
  g.save();g.translate(x,y);
- glow(0,0,17,color+'99');
+ glow(0,0,10+10*scale,color+(charge===1?'bb':'66'));
  for(let i=0;i<3;i++){
    g.save();g.rotate(i*2.094+Math.floor(tick/3)*.74);
+   g.scale(scale,scale);
    const length=14+(tick+3*i)%7;
    for(const [paint,width] of [[color,2.4],['#fffdf0',.85]]){
      line(paint,width,3,0,9,-3,8,2,length,-2);
@@ -745,7 +765,7 @@ function spinningArm(){
  line('#0b1019',5,0,-14,x*.6,y);
  line('#8eabbb',3,0,-14,x*.6,y);
  rect(x*.6-2,y-2,5,5,'#e0f6ff');
- chargedHammer(x,y,Math.atan2(x,4*z),color);
+ chargedHammer(x,y,Math.atan2(x,4*z),color,Math.min(1,p.energy/100));
 }
 function hero(){
  const r=rotation;
@@ -965,7 +985,7 @@ function draw(){
    for(const side of [-1,1]){
      g.save();g.scale(side,1);g.translate(H,H);
      glow(0,0,36,'#ff9a3166');
-     const color=p.dir===side&&H-W-side*p.x<=cfg.reach&&ready()?(ready()===2?'#fff3a5':blue):gold;
+     const color=!spin&&p.dir===side&&H-W-side*p.x<=cfg.reach&&ready()?(ready()===2?'#fff3a5':blue):gold;
      line(color,2,-18,-2,-2,-2,-2,-18);
      line(color,1.5,-14,-8,-8,-8,-8,-14);
      g.restore();
@@ -974,6 +994,7 @@ function draw(){
  }
  g.save();g.translate(0,-stoneLift(p.x,p.y));
  hero();
+ if(spin)drawThrowCharge();
  drawDischarge();
  g.restore();
  if(flight)chargedHammer(flight.x,flight.y,flight.angle,flight.color);
