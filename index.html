@@ -366,6 +366,7 @@ function aimThrow(){
 function advanceSpin(){
  spin.frame=(spin.frame+1)%24;
  // x = 20 sin(angle). Release on the outward pass, before the extremum.
+ if(spin.released&&!ready())return cancelCharge();
  if(!spin.released||spin.frame!==(spin.dir>0?3:15))return;
  const dir=spin.dir,color=spinColor(),angle=spinAngle();
  const x=clamp(p.x+20*Math.sin(angle),7-H,H-7);
@@ -420,11 +421,12 @@ function simulate(){
      else startSwing();
    }
    if(a.release&&p.held){
-     if(spin){
+     if(!spin)startSwing();
+     else if(!ready())cancelCharge();
+     else{
        spin.dir=a.dir||spin.dir;
        spin.released=true;
      }
-     else startSwing();
    }
  }
  if(p.prep>0 && --p.prep===0){
@@ -937,7 +939,7 @@ function updatePanel(){
  write('#damage','Dano '+(p.damage===null?'—':Number(p.damage.toFixed(2))));
  write('#hint',p.strain?'Sem as luvas, Thor não consegue erguer Mjölnir.':
    flight?(flight.returning?'Mjölnir voltando…':'Mjölnir em voo…'):
-   spin?(spin.released?'Completando o giro…':'Solte J para lançar '+(spin.dir>0?'à direita →':'à esquerda ←')):
+   spin?(spin.released?'Completando o giro…':!ready()?'Carregando arremesso… '+Math.floor(p.energy)+'%':'Solte J para lançar '+(spin.dir>0?'à direita →':'à esquerda ←')):
    hammer?nearHammer()?(!p.ownsGloves?'J ou K · Tentar erguer Mjölnir sem luvas':p.gloves?'J ou K · Pegar Mjölnir':'J ou K · Equipar as luvas e pegar Mjölnir'):'Aproxime-se de Mjölnir e pressione J ou K para pegá-lo.':
    p.ritual?(p.gold>=cfg.goldMax?'Reserva dourada completa':p.ritual<=cfg.ritual*60?'Consagrando a pedra…':'Enchendo a reserva dourada…'):
    p.held?(p.limit<100?'Recuperando energia para girar…':ready()===2?'Solte para o golpe de 180°':ready()?(p.limit===200?'Solte para 90° ou continue segurando para 180°':'Solte para o golpe de 90°'):'Carregando…'):

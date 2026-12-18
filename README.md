@@ -24,7 +24,7 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 
 ## Arremesso do Mjölnir
 
-Segure J e indique uma direção no chão. Você pode soltar a direção para parar de andar ou trocá-la durante a carga. Ao soltar J, Thor termina o giro até o martelo passar no sentido escolhido. Os raios ficam dourados com o cinto equipado e a reserva dourada cheia. O martelo mantém a cor do lançamento até voltar à mão.
+Segure J e indique uma direção no chão. Você pode soltar a direção para parar de andar ou trocá-la durante a carga. O arremesso exige 100% de carga, como o giro de 90°. Soltar J antes disso cancela o arremesso sem gastar energia. Ao soltar J com a carga pronta, Thor termina o giro até o martelo passar no sentido escolhido. Os raios ficam dourados com o cinto equipado e a reserva dourada cheia. O martelo mantém a cor do lançamento até voltar à mão.
 
 Em **Martelo e carga**, ajuste **Alcance do arremesso**. O martelo retorna ao atingir o alcance ou a parede e acompanha Thor mesmo durante um salto. Para girar a sala, solte o direcional antes de começar a carregar com J.
 
