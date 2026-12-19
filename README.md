@@ -16,10 +16,17 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 | Espaço | Pular |
 | J | Golpear ou segurar para carregar |
 | K | Consagrar a pedra |
+| L | Segurar para formar e manter a bolha de raios |
 | 1 | Equipar ou retirar as luvas. Retirá-las solta o martelo |
 | 2 | Equipar ou retirar o cinto |
 | J ou K perto do martelo | Pegar Mjölnir e equipar as luvas disponíveis |
 | R | Reiniciar a sala |
+
+## Bolha de raios
+
+Com o martelo em mãos, segure **L** ou **Defesa** nos controles de toque da prévia. Os raios se juntam em volta de Thor. Quando o círculo se fecha, a bolha bloqueia disparos e amortece quedas altas. Solte para desfazer a defesa. Thor pode andar e pular protegido. Defender interrompe a carga do golpe e a consagração, sem gastar energia.
+
+Ative **Disparos de treino** no painel para testar. Sem proteção, o disparo empurra Thor. Com a bolha completa, ele se desfaz em faíscas azuis. Ajuste **Formação da bolha** em **Martelo e carga** para mudar o tempo de preparação (0,45 s por padrão).
 
 ## Faça sua versão
 

@@ -83,6 +83,7 @@ input[type=range]{grid-column:span 2;width:100%;height:14px;appearance:none;back
 <span class="keys"><kbd>Espaço</kbd> Pular</span>
 <span class="keys"><kbd>J</kbd> Carregar e golpear</span>
 <span class="keys"><kbd>K</kbd> Consagrar</span>
+<span class="keys"><kbd>L</kbd> Defender</span>
 </footer>
 </section>
 <aside>
@@ -93,6 +94,7 @@ input[type=range]{grid-column:span 2;width:100%;height:14px;appearance:none;back
 <button id="belt" title="Megingjörð"><kbd>2</kbd>Cinto</button>
 </div>
 <label class="row">Luvas no inventário<input type="checkbox" id="ownsGloves" checked></label>
+<label class="row">Disparos de treino<input type="checkbox" id="training"></label>
 <div class="stats"><span id="azure"></span><span id="amber"></span><span id="damage"></span></div>
 <div class="supply"><button id="fillBlue">Encher azul</button><button id="fillGold">Encher ouro</button><button id="empty">Zerar</button></div>
 </div>
@@ -105,6 +107,7 @@ const $=s=>document.querySelector(s);
 const groups={
  'Martelo e carga':[
  ['charge','Tempo de carga',1.2,.4,3,.05,'s'],
+ ['guardTime','Formação da bolha',.45,.1,1.5,.05,'s'],
  ['tap','Limiar de toque',.15,0,.4,.01,'s'],
  ['reach','Distância até a parede',7,0,24,1,'px']],
  'Reservas e consagração':[
@@ -194,10 +197,12 @@ $('#copy').onclick=async()=>{
 };
 // Coordinates are relative to the room center. Player position is the center of the boots.
 const H=144, W=7, P=27, dt=1/60, keys=new Set(), queue=[];
-let hammer,bolt,p,orientation,rotation,swing,particles,shake,flash,tick;
+let shot,nextShot,hammer,bolt,p,orientation,rotation,swing,particles,shake,flash,tick;
 function reset(){
+ shot=null;nextShot=0;
+ $('#training').checked=false;
  hammer=null;
- p={reserveTier:1,pulse:0,ownsGloves:true,gloves:true,belt:true,blue:cfg.blueMax,gold:0,regenTicks:0,ritual:0,strain:0,damage:null,energy:0,limit:0,
+ p={guard:0,block:0,reserveTier:1,pulse:0,ownsGloves:true,gloves:true,belt:true,blue:cfg.blueMax,gold:0,regenTicks:0,ritual:0,strain:0,damage:null,energy:0,limit:0,
     x:0,y:H,vx:0,vy:0,dir:1,ground:true,landedHit:-Infinity,peak:H,lock:0,prep:0,held:false,charge:0,stride:0};
  orientation=tick=shake=flash=0;
  bolt=null;particles=[]; swing=rotation=null;keys.clear();queue.length=0;
@@ -216,7 +221,7 @@ $('#ownsGloves').onchange=e=>{
 const actions={
  Digit1:'gloves',Digit2:'belt',Numpad1:'gloves',Numpad2:'belt',
  ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
- Space:'jump',KeyJ:'hit',KeyK:'ritual',KeyR:'reset'
+ Space:'jump',KeyJ:'hit',KeyK:'ritual',KeyL:'guard',KeyR:'reset'
 };
 const down=a=>[...keys].some(k=>actions[k]===a);
 function keyboard(e){
@@ -236,7 +241,15 @@ function keyboard(e){
  }else if(keys.delete(e.code)&&a==='hit'&&!down(a))queue.push('release');
 }
 addEventListener('keydown',keyboard);addEventListener('keyup',keyboard);
-addEventListener('blur',()=>{keys.clear();queue.length=0;cancelCharge();p.ritual=0});
+addEventListener('blur',()=>{keys.clear();queue.length=0;cancelCharge();p.ritual=p.guard=p.block=0});
+// The branch preview delegates touch events for buttons with a data-key.
+document.addEventListener('DOMContentLoaded',()=>{
+ const tools=$('#preview-pad .tools');
+ if(!tools)return;
+ const button=document.createElement('button');
+ button.dataset.key='KeyL';button.textContent='Defesa';
+ tools.prepend(button);
+});
 document.addEventListener('pointerup',e=>e.target.closest('button,input,summary')?.blur());
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 const available=()=>p.blue+(p.belt?p.gold:0);
@@ -311,8 +324,11 @@ function land(){
    swing=null;
    p.landedHit=tick;
  }
- if(!hammer&&down('hit'))beginCharge();
- if(H-p.peak>=cfg.fall){
+ if(!hammer&&!p.guard&&down('hit'))beginCharge();
+ if(H-p.peak>=cfg.fall&&p.guard===1){
+   blockImpact(p.x,H-2);
+ }else if(H-p.peak>=cfg.fall){
+   p.guard=0;
    p.lock=p.duration=Math.round(cfg.recover*60);p.vx=0;shake=5;
    burst(p.x,H,28,'#b3a995',3);
  }
@@ -345,6 +361,29 @@ function turn(){
    if(p.y>=H-.001)land();
  }
 }
+const shieldRadius=21;
+const shieldY=()=>p.y-stoneLift(p.x,p.y)-20;
+function blockImpact(x,y){
+ p.block=12;
+ burst(x,y,18,blue,3);
+}
+function practice(){
+ if(!$('#training').checked||rotation){shot=null;nextShot=0;return}
+ if(!shot){
+   if(tick<nextShot)return;
+   const dir=p.x>0?1:-1;
+   shot={x:-dir*(H-5),y:shieldY(),dir};
+ }
+ shot.x+=shot.dir*105*dt;
+ const dx=shot.x-p.x,dy=shot.y-shieldY();
+ if(p.guard===1&&Math.hypot(dx,dy)<=shieldRadius+3){
+   blockImpact(shot.x,shot.y);
+ }else if(Math.abs(dx)<=W+3&&Math.abs(shot.y-(shieldY()+6))<=P/2+3){
+   burst(shot.x,shot.y,12,'#ff8150',3);
+   shake=5;p.vx=shot.dir*150;
+ }else if(Math.abs(shot.x)<H)return;
+ shot=null;nextShot=tick+60;
+}
 function simulate(){
  tick++;flash=Math.max(0,flash-1);shake*=.84;
  particles=particles.filter(q=>{q.x+=q.vx;q.y+=q.vy;q.vy+=.17;return --q.life>0});
@@ -356,13 +395,18 @@ function simulate(){
    if(!down('hit'))cancelCharge();
    return;
  }
+ if(down('guard')&&!hammer&&!swing){
+   if(!p.guard){cancelCharge();p.ritual=0}
+   p.guard=Math.min(1,p.guard+dt/cfg.guardTime+1e-12);
+ }else p.guard=0;
+ p.block=Math.max(0,p.block-1);
  for(const a of events){
    if(swing)break;
    if(a==='jump'&&p.ground&&!p.prep){
      if(p.charge)burst(p.x,H,20,p.limit<100?'#9ca8af':p.energy>100?gold:blue,3);
      cancelCharge();p.prep=5;
    }
-   if(a==='hit'&&!hammer){
+   if(a==='hit'&&!hammer&&!p.guard){
      if(p.ground&&!p.prep)beginCharge();
      else startSwing();
    }
@@ -400,7 +444,7 @@ const overStone=()=>!rotation&&orientation===0&&p.ground&&Math.abs(p.x)<=30;
 const nearHammer=()=>hammer&&Math.hypot(p.x-hammer.x,p.y-7-hammer.y)<=22;
 function drop(){
  if(hammer)return;
- cancelCharge();p.ritual=0;swing=null;
+ cancelCharge();p.ritual=p.guard=p.block=0;swing=null;
  keys.delete('KeyJ');keys.delete('KeyK');
  hammer={x:p.x,y:p.y-P/2,vy:0};
 }
@@ -440,10 +484,11 @@ function step(){
  p.limit=p.held?cap():0;p.energy=Math.min(p.energy,p.limit);
  const wasBusy=rotation||swing||p.lock||p.strain;
  simulate();
+ practice();
  if(hammer)fallHammer();
  const canRecover=!wasBusy&&!rotation&&!p.lock&&!p.strain&&!swing&&(p.held||tick-p.landedHit>=8);
  const moving=!p.ground||p.prep>0||p.vx!==0;
- if(canRecover&&!p.prep&&!p.held&&overStone()&&p.belt&&p.gloves&&!hammer&&down('ritual')){
+ if(canRecover&&!p.guard&&!p.prep&&!p.held&&overStone()&&p.belt&&p.gloves&&!hammer&&down('ritual')){
    p.ritual++;
    if(p.ritual>cfg.ritual*60)p.gold=Math.min(cfg.goldMax,p.gold+cfg.goldMax*dt/cfg.fill);
  }else p.ritual=0;
@@ -701,7 +746,7 @@ function hero(){
  const age=swing?.air?Math.min(8,swing.age):swing?.age??(r?8+tick-r.impactTick:landingAge<8?8+landingAge:0);
  const lift=swing?.lift??Math.min(1,(p.ritual||p.charge)/6);
  const corner=swing?.corner??!!r;
- const [head,hy,grip,handY]=p.ritual?[-6,-35,-5,-27]:hammerPose(age,lift,gap,corner,p.held);
+ const [head,hy,grip,handY]=p.guard?[8,-22,7,-14]:p.ritual?[-6,-35,-5,-27]:hammerPose(age,lift,gap,corner,p.held);
  const back=gap-2*H;
  const hx=Math.max(back+6,head),handX=Math.max(back+3,grip);
  if(p.prep)g.translate(0,crouch/2);
@@ -735,6 +780,39 @@ function hero(){
  if(!level&&!p.held&&p.blue>0){
    g.save();g.globalAlpha=.25+.75*p.blue/cfg.blueMax;
    glow(0,0,10,'#36dfff99');line(blue,1.5,1,-3,-1,0,1,0,-1,3);
+   g.restore();
+ }
+ g.restore();
+}
+function drawShield(){
+ const t=p.guard,full=t===1,impact=p.block/12;
+ const radius=shieldRadius*(.4+.6*t);
+ g.save();g.translate(p.x,shieldY());
+ const skin=g.createRadialGradient(0,0,1,0,0,radius);
+ skin.addColorStop(0,'#006cbd08');skin.addColorStop(.72,'#299dff22');
+ skin.addColorStop(1,full?'#49dcff88':'#49dcff33');
+ g.beginPath();g.arc(0,0,radius,0,Math.PI*2);g.fillStyle=skin;g.fill();
+ if(full){
+   ring(radius,'#229aff55',5);ring(radius,blue,1.5);
+   ring(radius-2,'#bfffff88',.6);
+   if(impact)ring(radius+6*(1-impact),'rgba(255,255,255,'+impact+')',2);
+   g.beginPath();g.arc(-1,-1,radius-3,3.65,4.42);g.strokeStyle='#edffff';g.lineWidth=1.5;g.stroke();
+ }
+ // Bolts converge from outside, then travel around the surface.
+ for(let i=0;i<6;i++){
+   g.save();g.rotate(i*Math.PI/3+tick*.037);
+   const jitter=Math.sin(Math.floor(tick/3)*4+i*17);
+   const path=[];
+   for(let j=0;j<=6;j++){
+     const a=j*.16;
+     const r=radius+(1-t)*(6-j)*5+(j%2?jitter*2:0);
+     path.push(Math.cos(a)*r,Math.sin(a)*r);
+   }
+   for(const [color,width] of [['#197dff77',3.6],[blue,1.6],['#f5ffff',.7]]){
+     line(color,width,...path);
+     if(!full)line(color,width*.7,path[4],path[5],path[4]+5,path[5]-1,path[4]+8,path[5]-6);
+   }
+   if(full&&i%2===0)glow(path[0],path[1],5+impact*6,'#a4ffffcc');
    g.restore();
  }
  g.restore();
@@ -817,6 +895,7 @@ function updatePanel(){
  $('#amber').style.opacity=p.belt?1:.45;
  write('#damage','Dano '+(p.damage===null?'—':Number(p.damage.toFixed(2))));
  write('#hint',p.strain?'Sem as luvas, Thor não consegue erguer Mjölnir.':
+   p.guard?(p.block?'Impacto bloqueado!':p.guard===1?'Bolha ativa · Solte L para desfazer':'Reunindo raios… '+Math.floor(100*p.guard)+'%'):
    hammer?nearHammer()?(!p.ownsGloves?'J ou K · Tentar erguer Mjölnir sem luvas':p.gloves?'J ou K · Pegar Mjölnir':'J ou K · Equipar as luvas e pegar Mjölnir'):'Aproxime-se de Mjölnir e pressione J ou K para pegá-lo.':
    p.ritual?(p.gold>=cfg.goldMax?'Reserva dourada completa':p.ritual<=cfg.ritual*60?'Consagrando a pedra…':'Enchendo a reserva dourada…'):
    p.held?(p.limit<100?'Recuperando energia para girar…':ready()===2?'Solte para o golpe de 180°':ready()?(p.limit===200?'Solte para 90° ou continue segurando para 180°':'Solte para o golpe de 90°'):'Carregando…'):
@@ -853,6 +932,12 @@ function draw(){
  hero();
  drawDischarge();
  g.restore();
+ if(p.guard)drawShield();
+ if(shot){
+   glow(shot.x,shot.y,10,'#ff4a20bb');
+   line('#ff6536',3,shot.x-shot.dir*11,shot.y,shot.x,shot.y);
+   rect(shot.x-2,shot.y-2,5,5,'#ffed97');
+ }
  if(hammer){
    g.save();g.translate(0,-stoneLift(hammer.x,hammer.y+7));drawHammer();g.restore();
  }
