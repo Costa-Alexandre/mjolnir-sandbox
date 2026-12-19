@@ -126,15 +126,33 @@ function setupGamepad(){
  #preview-pad .buttons [data-key="KeyK"]{border-color:#4eabbc;background:#193b48;color:#94efff}
  #preview-pad .buttons [data-key="KeyJ"]{transform:translateY(17%)}
  #preview-pad .buttons [data-key="KeyK"]{transform:translateY(-17%)}
+ #preview-pad .buttons.with-l{--diam:min(19vw,11dvh,100px);gap:4px 10px}
+ #preview-pad .buttons.with-l [data-key]{transform:none}
+ #preview-pad .buttons.with-l [data-key="KeyL"]{grid-area:1/1/2/3;justify-self:center;
+   border-color:#9c91ef;background:#302951;color:#dfd7ff}
  #preview-pad small{display:block;color:inherit;background:none;padding:0;letter-spacing:0;font:500 clamp(9px,2.7vw,12px) system-ui}
  #preview-pad button.active{filter:brightness(1.7);transform:translateY(3px);box-shadow:none}
  `;
  document.head.append(style);
  document.body.append(pad);
  const root=document.documentElement,stick=pad.querySelector('#stick'),knob=stick.querySelector('i');
+ // Let the game finish registering its controls before reusing any legacy L button.
+ document.addEventListener('DOMContentLoaded',()=>{
+   const existing=pad.querySelector('[data-key="KeyL"]');
+   const action=typeof actions!=='undefined'&&actions?.KeyL;
+   if(!action){existing?.remove();return}
+   const buttons=pad.querySelector('.buttons');
+   const button=existing||document.createElement('button');
+   const label=document.createElement('small');
+   label.textContent=action==='guard'?'Defesa':existing?.textContent||'';
+   button.dataset.key='KeyL';
+   button.replaceChildren('L',label);
+   buttons.classList.add('with-l');
+   buttons.append(button);
+ },{once:true});
  const pressed=new Map();
  function key(code,on){
-   const keyName={KeyJ:'j',KeyK:'k',Space:' ',Digit1:'1',Digit2:'2',KeyR:'r'}[code]||code;
+   const keyName={KeyJ:'j',KeyK:'k',KeyL:'l',Space:' ',Digit1:'1',Digit2:'2',KeyR:'r'}[code]||code;
    document.body.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,key:keyName,bubbles:true,cancelable:true}));
  }
  function release(id){
