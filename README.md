@@ -24,9 +24,13 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 
 ## Bolha de raios
 
-Com o martelo em mãos, segure **L** ou **Defesa** nos controles de toque da prévia. Os raios se juntam em volta de Thor. Quando o círculo se fecha, a bolha bloqueia disparos e amortece quedas altas. Solte para desfazer a defesa. Thor pode andar e pular protegido. Defender interrompe a carga do golpe e a consagração, sem gastar energia.
+Com o martelo em mãos, segure **L** até a bolha fechar (0,45 s). Soltar antes cancela a formação. Thor pode andar e pular protegido. A defesa interrompe a carga do golpe e a consagração.
 
-Ative **Disparos de treino** no painel para testar. Sem proteção, o disparo empurra Thor. Com a bolha completa, ele se desfaz em faíscas azuis. Ajuste **Formação da bolha** em **Martelo e carga** para mudar o tempo de preparação (0,45 s por padrão).
+A bolha ativa suspende a regeneração e gasta 10 pontos por segundo. Com o cinto equipado, ela usa primeiro a reserva dourada e depois a azul. Um impacto custa 10 pontos dourados ou 20 azuis. Se restarem apenas 4 dourados, o mesmo impacto consome esses 4 e mais 12 azuis.
+
+**Solte L para explodir a bolha.** Cada ponto disponível nas duas reservas vale 1 de dano para cada alvo em um raio de 72 px. Sem o cinto, a reserva dourada fica preservada. Se a energia acabar, a bolha estoura sem dano. Solte L antes de defender novamente.
+
+Ative **Disparos de treino** para testar os bloqueios e **Alvos de treino** para ver o dano da explosão. Cada alvo tem 100 pontos de vida e reaparece 2 segundos depois de destruído. Ajuste o tempo de formação, o consumo, o custo por impacto e o raio em **Defesa e explosão**.
 
 ## Faça sua versão
 

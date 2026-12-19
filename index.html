@@ -95,6 +95,7 @@ input[type=range]{grid-column:span 2;width:100%;height:14px;appearance:none;back
 </div>
 <label class="row">Luvas no inventário<input type="checkbox" id="ownsGloves" checked></label>
 <label class="row">Disparos de treino<input type="checkbox" id="training"></label>
+<label class="row">Alvos de treino<input type="checkbox" id="targets"></label>
 <div class="stats"><span id="azure"></span><span id="amber"></span><span id="damage"></span></div>
 <div class="supply"><button id="fillBlue">Encher azul</button><button id="fillGold">Encher ouro</button><button id="empty">Zerar</button></div>
 </div>
@@ -107,9 +108,13 @@ const $=s=>document.querySelector(s);
 const groups={
  'Martelo e carga':[
  ['charge','Tempo de carga',1.2,.4,3,.05,'s'],
- ['guardTime','Formação da bolha',.45,.1,1.5,.05,'s'],
  ['tap','Limiar de toque',.15,0,.4,.01,'s'],
  ['reach','Distância até a parede',7,0,24,1,'px']],
+ 'Defesa e explosão':[
+ ['guardTime','Formação da bolha',.45,.1,1.5,.05,'s'],
+ ['drain','Consumo por segundo',10,1,50,1,'%'],
+ ['hitCost','Custo por impacto em azul',20,2,100,2,'%'],
+ ['blastRadius','Raio da explosão',72,24,144,4,'px']],
  'Reservas e consagração':[
  ['delay','Atraso da azul',0,0,3,.1,'s'],
  ['regen','Recarga da azul em repouso',3,.5,20,.5,'s'],
@@ -143,7 +148,7 @@ const groups={
  ['fall','Altura mínima',85,0,275,5,'px'],
  ['recover','Tempo de recuperação',.32,0,1,.01,'s']]
 };
-const switches={blueFirst:'Gastar azul primeiro',attached:'Thor preso durante o giro',debug:'Mostrar depuração'};
+const switches={blueFirst:'Gastar azul primeiro no golpe',attached:'Thor preso durante o giro',debug:'Mostrar depuração'};
 const cfg={}, panel=$('.controls'), bindings=[], storageKey='mjolnir.sandbox.v2';
 let saved={};
 try{saved=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
@@ -197,18 +202,22 @@ $('#copy').onclick=async()=>{
 };
 // Coordinates are relative to the room center. Player position is the center of the boots.
 const H=144, W=7, P=27, dt=1/60, keys=new Set(), queue=[];
-let shot,nextShot,hammer,bolt,p,orientation,rotation,swing,particles,shake,flash,tick;
+let blast,targets,shot,nextShot,hammer,bolt,p,orientation,rotation,swing,particles,shake,flash,tick;
 function reset(){
+ blast=null;targets=[];$('#targets').checked=false;
  shot=null;nextShot=0;
  $('#training').checked=false;
  hammer=null;
- p={guard:0,block:0,reserveTier:1,pulse:0,ownsGloves:true,gloves:true,belt:true,blue:cfg.blueMax,gold:0,regenTicks:0,ritual:0,strain:0,damage:null,energy:0,limit:0,
+ p={guard:0,block:0,exhausted:false,reserveTier:1,pulse:0,ownsGloves:true,gloves:true,belt:true,blue:cfg.blueMax,gold:0,regenTicks:0,ritual:0,strain:0,damage:null,energy:0,limit:0,
     x:0,y:H,vx:0,vy:0,dir:1,ground:true,landedHit:-Infinity,peak:H,lock:0,prep:0,held:false,charge:0,stride:0};
  orientation=tick=shake=flash=0;
  bolt=null;particles=[]; swing=rotation=null;keys.clear();queue.length=0;
  $('#ownsGloves').checked=true;
  $('#gloves').disabled=false;
 }
+$('#targets').onchange=e=>{
+ targets=e.target.checked?[-52,52,108].map(x=>({x,y:H-15,hp:100,hit:-Infinity})):[];
+};
 reset();$('#reset').onclick=reset;
 $('#ownsGloves').onchange=e=>{
  p.ownsGloves=e.target.checked;
@@ -238,10 +247,13 @@ function keyboard(e){
      else if(!rotation&&!p.lock&&!swing&&!p.strain)queue.push(a);
    }
    keys.add(e.code);
- }else if(keys.delete(e.code)&&a==='hit'&&!down(a))queue.push('release');
+ }else if(keys.delete(e.code)){
+   if(a==='hit'&&!down(a))queue.push('release');
+   if(a==='guard')p.exhausted=false;
+ }
 }
 addEventListener('keydown',keyboard);addEventListener('keyup',keyboard);
-addEventListener('blur',()=>{keys.clear();queue.length=0;cancelCharge();p.ritual=p.guard=p.block=0});
+addEventListener('blur',()=>{keys.clear();queue.length=0;p.exhausted=false;cancelCharge();p.ritual=p.guard=p.block=0});
 // The branch preview delegates touch events for buttons with a data-key.
 document.addEventListener('DOMContentLoaded',()=>{
  const tools=$('#preview-pad .tools');
@@ -325,9 +337,7 @@ function land(){
    p.landedHit=tick;
  }
  if(!hammer&&!p.guard&&down('hit'))beginCharge();
- if(H-p.peak>=cfg.fall&&p.guard===1){
-   blockImpact(p.x,H-2);
- }else if(H-p.peak>=cfg.fall){
+ if(H-p.peak>=cfg.fall&&!(p.guard===1&&blockImpact(p.x,H-2))){
    p.guard=0;
    p.lock=p.duration=Math.round(cfg.recover*60);p.vx=0;shake=5;
    burst(p.x,H,28,'#b3a995',3);
@@ -363,11 +373,55 @@ function turn(){
 }
 const shieldRadius=21;
 const shieldY=()=>p.y-stoneLift(p.x,p.y)-20;
+const guardColor=()=>p.belt&&p.gold>0?gold:blue;
+function detonate(color){
+ const x=p.x,y=shieldY(),radius=cfg.blastRadius,damage=available();
+ blast={x,y,radius,color,start:tick,damage};
+ p.damage=damage;
+ p.blue=0;
+ if(p.belt)p.gold=0;
+ p.guard=p.block=0;
+ p.exhausted=down('guard');
+ shake=2+Math.min(6,damage/30);
+ burst(x,y,24,color,4);
+ if(!damage)return;
+ for(const target of targets){
+   if(!target.hp||Math.hypot(target.x-x,target.y-y)>radius)continue;
+   target.hp=Math.max(0,target.hp-damage);
+   target.hit=tick;
+   burst(target.x,target.y,12,color,3);
+ }
+ if(shot&&Math.hypot(shot.x-x,shot.y-y)<=radius){
+   burst(shot.x,shot.y,10,color,2);
+   shot=null;nextShot=tick+60;
+ }
+}
+// Maintenance costs the same per second. Only blocked hits get the gold bonus.
+function useShield(amount,efficiency){
+ const color=guardColor();
+ const yellow=p.belt?Math.min(p.gold,amount/efficiency):0;
+ p.gold-=yellow;
+ const remaining=amount-yellow*efficiency;
+ const covered=p.blue+1e-8>=remaining;
+ p.blue=Math.max(0,p.blue-remaining);
+ if(available()<1e-8){
+   p.blue=0;
+   if(p.belt)p.gold=0;
+   detonate(color);
+ }
+ return covered;
+}
 function blockImpact(x,y){
- p.block=12;
- burst(x,y,18,blue,3);
+ const color=guardColor();
+ const covered=useShield(cfg.hitCost,2);
+ if(p.guard)p.block=12;
+ burst(x,y,18,color,3);
+ return covered;
 }
 function practice(){
+ for(const target of targets){
+   if(!target.hp&&tick-target.hit>=120)target.hp=100;
+ }
  if(!$('#training').checked||rotation){shot=null;nextShot=0;return}
  if(!shot){
    if(tick<nextShot)return;
@@ -377,7 +431,9 @@ function practice(){
  shot.x+=shot.dir*105*dt;
  const dx=shot.x-p.x,dy=shot.y-shieldY();
  if(p.guard===1&&Math.hypot(dx,dy)<=shieldRadius+3){
-   blockImpact(shot.x,shot.y);
+   if(!blockImpact(shot.x,shot.y)){
+     shake=5;p.vx=shot.dir*150;
+   }
  }else if(Math.abs(dx)<=W+3&&Math.abs(shot.y-(shieldY()+6))<=P/2+3){
    burst(shot.x,shot.y,12,'#ff8150',3);
    shake=5;p.vx=shot.dir*150;
@@ -395,9 +451,11 @@ function simulate(){
    if(!down('hit'))cancelCharge();
    return;
  }
- if(down('guard')&&!hammer&&!swing){
+ if(p.guard===1&&(!down('guard')||!available()))detonate(guardColor());
+ if(down('guard')&&!hammer&&!swing&&!p.exhausted&&available()>0){
    if(!p.guard){cancelCharge();p.ritual=0}
-   p.guard=Math.min(1,p.guard+dt/cfg.guardTime+1e-12);
+   if(p.guard===1)useShield(cfg.drain*dt,1);
+   else p.guard=Math.min(1,p.guard+dt/cfg.guardTime+1e-12);
  }else p.guard=0;
  p.block=Math.max(0,p.block-1);
  for(const a of events){
@@ -482,11 +540,11 @@ function fallHammer(){
 function step(){
  p.blue=Math.min(p.blue,cfg.blueMax);p.gold=Math.min(p.gold,cfg.goldMax);
  p.limit=p.held?cap():0;p.energy=Math.min(p.energy,p.limit);
- const wasBusy=rotation||swing||p.lock||p.strain;
+ const wasBusy=p.guard||rotation||swing||p.lock||p.strain;
  simulate();
  practice();
  if(hammer)fallHammer();
- const canRecover=!wasBusy&&!rotation&&!p.lock&&!p.strain&&!swing&&(p.held||tick-p.landedHit>=8);
+ const canRecover=!p.guard&&!wasBusy&&!rotation&&!p.lock&&!p.strain&&!swing&&(p.held||tick-p.landedHit>=8);
  const moving=!p.ground||p.prep>0||p.vx!==0;
  if(canRecover&&!p.guard&&!p.prep&&!p.held&&overStone()&&p.belt&&p.gloves&&!hammer&&down('ritual')){
    p.ritual++;
@@ -784,16 +842,45 @@ function hero(){
  }
  g.restore();
 }
+function drawTargets(){
+ for(const target of targets){
+   if(!target.hp)continue;
+   const {x,y,hp,hit}=target;
+   rect(x-2,y,4,15,'#976443');rect(x-6,y+12,12,3,'#5e422c');
+   g.save();g.translate(x,y);
+   for(const [r,c] of [[8,'#392432'],[6,'#cf5641'],[4,'#ffe0a6'],[2,'#b34133']])ring(r,c,2);
+   if(tick-hit<9)glow(0,0,15,'#ffffffdd');
+   rect(-11,-15,22,4,'#11131d');rect(-10,-14,Math.ceil(hp/5),2,'#a1ee8c');
+   g.restore();
+ }
+}
+function drawBlast(){
+ const {start,color,radius,x,y,damage}=blast;
+ const t=(tick-start)/22;
+ if(t>=1)return;
+ const r=shieldRadius+((damage?radius:32)-shieldRadius)*(1-(1-t)**3);
+ g.save();g.translate(x,y);g.globalAlpha=1-t;
+ glow(0,0,r,color+'88');
+ ring(r,color+'66',6);ring(r,color,2);ring(r-2,'#fffdeb',.8);
+ for(let i=0;i<14;i++){
+   g.rotate(Math.PI/7);
+   const bend=Math.sin(i*31+Math.floor(tick/3))*r*.14;
+   const path=[r*t*.8,0,r*.56,bend,r*.73,-bend*.5,r,0];
+   line(color,2.4,...path);line('#fffef6',.8,...path);
+ }
+ g.restore();
+}
 function drawShield(){
+ const color=guardColor();
  const t=p.guard,full=t===1,impact=p.block/12;
  const radius=shieldRadius*(.4+.6*t);
  g.save();g.translate(p.x,shieldY());
  const skin=g.createRadialGradient(0,0,1,0,0,radius);
- skin.addColorStop(0,'#006cbd08');skin.addColorStop(.72,'#299dff22');
- skin.addColorStop(1,full?'#49dcff88':'#49dcff33');
+ skin.addColorStop(0,color+'08');skin.addColorStop(.72,color+'22');
+ skin.addColorStop(1,color+(full?'88':'33'));
  g.beginPath();g.arc(0,0,radius,0,Math.PI*2);g.fillStyle=skin;g.fill();
  if(full){
-   ring(radius,'#229aff55',5);ring(radius,blue,1.5);
+   ring(radius,color+'55',5);ring(radius,color,1.5);
    ring(radius-2,'#bfffff88',.6);
    if(impact)ring(radius+6*(1-impact),'rgba(255,255,255,'+impact+')',2);
    g.beginPath();g.arc(-1,-1,radius-3,3.65,4.42);g.strokeStyle='#edffff';g.lineWidth=1.5;g.stroke();
@@ -808,11 +895,11 @@ function drawShield(){
      const r=radius+(1-t)*(6-j)*5+(j%2?jitter*2:0);
      path.push(Math.cos(a)*r,Math.sin(a)*r);
    }
-   for(const [color,width] of [['#197dff77',3.6],[blue,1.6],['#f5ffff',.7]]){
-     line(color,width,...path);
-     if(!full)line(color,width*.7,path[4],path[5],path[4]+5,path[5]-1,path[4]+8,path[5]-6);
+   for(const [paint,width] of [[color+'77',3.6],[color,1.6],['#f5ffff',.7]]){
+     line(paint,width,...path);
+     if(!full)line(paint,width*.7,path[4],path[5],path[4]+5,path[5]-1,path[4]+8,path[5]-6);
    }
-   if(full&&i%2===0)glow(path[0],path[1],5+impact*6,'#a4ffffcc');
+   if(full&&i%2===0)glow(path[0],path[1],5+impact*6,color+'cc');
    g.restore();
  }
  g.restore();
@@ -895,7 +982,9 @@ function updatePanel(){
  $('#amber').style.opacity=p.belt?1:.45;
  write('#damage','Dano '+(p.damage===null?'—':Number(p.damage.toFixed(2))));
  write('#hint',p.strain?'Sem as luvas, Thor não consegue erguer Mjölnir.':
-   p.guard?(p.block?'Impacto bloqueado!':p.guard===1?'Bolha ativa · Solte L para desfazer':'Reunindo raios… '+Math.floor(100*p.guard)+'%'):
+   blast&&tick-blast.start<22&&blast.damage?'Explosão · '+Number(blast.damage.toFixed(1))+' de dano em área':
+   p.exhausted?'Energia esgotada · Solte L para rearmar':
+   p.guard?(p.block?'Impacto bloqueado!':p.guard===1?'Bolha ativa · Solte L para explodir':'Reunindo raios… '+Math.floor(100*p.guard)+'%'):
    hammer?nearHammer()?(!p.ownsGloves?'J ou K · Tentar erguer Mjölnir sem luvas':p.gloves?'J ou K · Pegar Mjölnir':'J ou K · Equipar as luvas e pegar Mjölnir'):'Aproxime-se de Mjölnir e pressione J ou K para pegá-lo.':
    p.ritual?(p.gold>=cfg.goldMax?'Reserva dourada completa':p.ritual<=cfg.ritual*60?'Consagrando a pedra…':'Enchendo a reserva dourada…'):
    p.held?(p.limit<100?'Recuperando energia para girar…':ready()===2?'Solte para o golpe de 180°':ready()?(p.limit===200?'Solte para 90° ou continue segurando para 180°':'Solte para o golpe de 90°'):'Carregando…'):
@@ -928,11 +1017,13 @@ function draw(){
    }
    rect(p.x-10,H-stoneLift(p.x,H)-2,20,2,'#06091288');
  }
+ if(!rotation)drawTargets();
  g.save();g.translate(0,-stoneLift(p.x,p.y));
  hero();
  drawDischarge();
  g.restore();
  if(p.guard)drawShield();
+ if(blast)drawBlast();
  if(shot){
    glow(shot.x,shot.y,10,'#ff4a20bb');
    line('#ff6536',3,shot.x-shot.dir*11,shot.y,shot.x,shot.y);
