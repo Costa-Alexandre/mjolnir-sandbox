@@ -948,6 +948,87 @@ function updatePanel(){
    next?.kind==='luvas'&&!p.gloves&&!p.belt?'Equipe o cinto (2) para usar o salto dourado.':
    next?.kind==='luvas'&&!p.gloves?'Sem luvas · Use o salto dourado no alto do pulo.':tip);
 }
+// Each ledge is painted once at the same pixel scale as the masonry.
+function mountain(s){
+ const tile=document.createElement('canvas'),w=s.w;
+ tile.width=w+8;tile.height=42;
+ const c=tile.getContext('2d');
+ c.translate(4,7);
+ let state=7919*s.n;
+ const roll=n=>Math.floor((state=state*16807%2147483647)/2147483647*n);
+ const dot=(x,y,a,b,color)=>{c.fillStyle=color;c.fillRect(x,y,a,b)};
+ const snow=s.height>=605,stone=s.height>=292;
+ const rim=snow?['#ecf8fa','#badce8','#729ab1','#415974']:
+   stone?['#d3c4a0','#a39a74','#716854','#514b40']:['#ced978','#97ae59','#627940','#414c32'];
+ const rock=stone?['#a8a195','#817f7d','#595d64','#3c424e','#262b36']:
+   ['#c09465','#956a49','#715039','#50392f','#352932'];
+ const edge='#101823';
+ // A broken silhouette, with a different tall outcrop on each island.
+ const peak=Math.floor(w*(.28+roll(45)/100));
+ const depth=17+roll(8);
+ const knots=[[0,6],[5,11+roll(4)],[peak-6,depth-5],[peak,depth+3],[peak+4,depth-3],[w-8,11+roll(5)],[w-1,5]];
+ const bottom=[];
+ let drift=0,k=1;
+ for(let x=0;x<w;x++){
+   if(x>knots[k][0])k++;
+   const [a,b]=knots[k-1],[u,v]=knots[k];
+   if(x%3===0)drift=roll(4)-2;
+   const h=Math.round(b+(v-b)*(x-a)/(u-a))+drift;
+   bottom.push(h);
+   dot(x,0,1,h+2,edge);
+   dot(x,1,1,h-1,rock[4]);
+ }
+ // Slanted fracture planes split each outcrop into facets of unequal depth.
+ const faces=[];
+ for(let a=-4;a<w+5;){
+   const width=7+roll(12);
+   faces.push({x:a+width/2,y:5+roll(6),tilt:(roll(9)-4)/10,shade:roll(2)});
+   a+=width;
+ }
+ for(let x=1;x<w-1;x++){
+   for(let y=2;y<bottom[x];y++){
+     let closest=Infinity,second=Infinity,face;
+     for(const f of faces){
+       const distance=Math.abs(x-f.x+(y-f.y)*f.tilt)+Math.abs(y-f.y)*.45;
+       if(distance<closest){second=closest;closest=distance;face=f}
+       else if(distance<second)second=distance;
+     }
+     const dx=x-face.x+(y-face.y)*face.tilt;
+     let tone=face.shade+(dx>0?1:0)+(y>face.y+dx*.32?2:1);
+     if(second-closest<1.6)tone=4;
+     else if(dx<0&&second-closest<4)tone--;
+     if(y>=bottom[x]-2)tone++;
+     if(roll(14)===0)tone+=roll(3)-1;
+     dot(x,y,1,1,rock[clamp(tone,0,4)]);
+   }
+ }
+ for(let x=0;x<w;){
+   const n=Math.min(w-x,2+roll(6)),d=2+roll(3);
+   dot(x,0,n,d+1,rim[3]);dot(x,0,n,d,rim[2]);
+   dot(x,0,n,2,rim[1]);dot(x,0,n,1,rim[roll(2)]);
+   if(!snow&&roll(3)===0){
+     dot(x,-1,2,2,rim[2]);dot(x+1,-2-roll(2),1,3,rim[1]);
+   }
+   if(snow&&roll(2))dot(x,-1,n,1,rim[0]);
+   x+=n;
+ }
+ for(let i=0;i<5;i++){
+   let x=4+roll(w-8);
+   if(snow){
+     const y=bottom[x],h=3+roll(6);
+     dot(x,y,2,h-2,'#597b98');dot(x,y,1,h,'#a5cfdd');
+   }else if(!stone){
+     for(let y=3,h=bottom[x]+2+roll(5);y<h;y++){
+       dot(x,y,1,1,y<7?'#596336':'#886342');
+       if(roll(3)===0)x+=roll(3)-1;
+     }
+   }else{
+     const y=bottom[x]+3+roll(4);
+     dot(x,y,2,2,rock[3]);dot(x,y,1,1,rock[1]);
+   }
+ }
+ return tile;
+}
 function drawTower(){
  // Tile just the masonry and side walls, keeping the carved base and roof unique.
  g.drawImage(room,0,40,320,280,-160,-120,320,280);
@@ -960,24 +1041,20 @@ function drawTower(){
  for(const s of platforms){
    if(Math.abs(s.y-camera)>176)continue;
    const {x,y,w,kind}=s,l=x-w/2;
-   const color=kind==='luvas'?'#ff9569':kind==='duplo'?blue:kind==='raio'||kind==='topo'?gold:'#b4ced8';
-   rect(l-1,y,w+2,11,'#08101b');rect(l+4,y+11,w-8,3,'#0e1925');
-   for(let j=0;j<w;j+=14){
-     const n=Math.min(14,w-j);
-     rect(l+j,y+2,n-1,7,'#40556a');rect(l+j,y+2,n-1,2,'#64798a');
-     rect(l+j,y+8,n-1,1,'#243342');
-   }
-   rect(l,y,w,2,color);
-   for(const a of [l+4,l+w-5])rect(a,y+5,2,2,color);
+   const color=kind==='luvas'?'#ffc38b':kind==='duplo'?'#a1eeff':kind==='raio'||kind==='topo'?'#ffe195':'#ffe6b4';
+   s.tile??=mountain(s);
+   g.drawImage(s.tile,l-4,y-7);
    if(s.recharge){
      glow(x,y,21,'#ffb53380');
      line(gold,2,x-6,y+5,x,y+11,x+6,y+5,x,y+1,x-6,y+5);
    }
-   g.font='bold 8px monospace';g.textAlign='center';g.fillStyle=color;
-   g.fillText(String(s.n).padStart(2,'0'),l+12,y+10);
+   g.font='bold 9px monospace';g.textAlign='center';g.fillStyle=color;
+   g.strokeStyle='#191722';g.lineWidth=2;g.lineJoin='round';
+   const digits=String(s.n).padStart(2,'0'),cx=s.recharge?x-15:x;
+   g.strokeText(digits,cx,y+12);g.fillText(digits,cx,y+12);
    if(kind==='luvas'||kind==='raio'||kind==='topo'){
      const title=kind==='luvas'?'SEM LUVAS':kind==='raio'?'RAIO':'TOPO';
-     g.fillText(title,x,y-6);
+     g.strokeText(title,x,y-6);g.fillText(title,x,y-6);
    }
  }
 }

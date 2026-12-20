@@ -76,3 +76,7 @@ A torre isola os testes de movimento. A câmera acompanha a subida e a queda. O 
 Com os valores padrão, o pulo comum alcança 37,5 px com luvas ou 50 px sem elas. Com o segundo impulso azul, os máximos teóricos são 56,25 e 75 px. O salto dourado permite 112,5 e 150 px. Por isso, os vãos de 128 e 130 px exigem tirar as luvas. Mantivemos o impulso no ar disponível depois de largar o martelo, como no branch de origem. Exigir o martelo impediria esses saltos.
 
 As plataformas 5, 7 e 11 garantem pelo menos uma carga de salto dourado ao pousar. Depender da pedra do piso obrigaria o jogador a descer a torre a cada tentativa perdida.
+
+## 2026-12-20 · Plataformas de montanha
+
+Branch `torre-de-saltos`. A subida passa por terra com raízes, pedra exposta e neve. As faces irregulares ficam abaixo do plano de pouso para preservar os saltos calibrados. A arte é gerada uma vez por plataforma com uma semente fixa. Isso mantém o contorno estável e evita redesenhar cada fragmento a cada quadro. As medidas e os ajustes do painel permanecem iguais.
