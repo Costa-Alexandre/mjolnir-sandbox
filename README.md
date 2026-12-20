@@ -1,14 +1,13 @@
-# Mjölnir · A sala que gira
+# Mjölnir · Torre de saltos
 
-[**Jogar no navegador**](https://costa-alexandre.github.io/mjolnir-sandbox/) · [Ver o código](index.html) · [Decisões de design](DECISOES.md) · [Baixar ZIP](https://github.com/Costa-Alexandre/mjolnir-sandbox/archive/refs/heads/main.zip)
+[**Jogar a torre**](https://costa-alexandre.github.io/mjolnir-sandbox/branches.html?branch=torre-de-saltos) · [Ver o código](index.html) · [Decisões de design](DECISOES.md)
 
-Um protótipo de movimento e combate em uma sala que gira. Use um teclado para jogar.
+Suba 890 px pelas 15 plataformas. A câmera acompanha Thor e o giro da sala fica bloqueado, inclusive no golpe de cima para baixo. As plataformas deixam Thor passar por baixo e seguram seus pés na descida.
 
-## Experimente o primeiro giro
-
-Ande até um dos cantos inferiores e fique de frente para a parede. Segure **J** até o martelo emitir raios azuis e solte para girar 90°.
-
-Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até encher o aro dourado. Caminhe até o canto e segure **J** até completar a carga dourada. Solte e prepare-se para cair.
+- **Azul** indica um salto duplo. Aperte Espaço de novo perto do ponto mais alto. No touch, volte o joystick ao centro e empurre para cima outra vez.
+- **Losango dourado** repõe energia para pelo menos um salto do raio ao pousar. Mantenha o cinto equipado. Se errar, pouse de novo no losango para repetir.
+- **Sem luvas** marca os dois vãos mais altos. Retire as luvas com 1 nas plataformas 7 e 11 se ainda estiver usando. O martelo fica onde caiu. Como no protótipo do Marcelo, o segundo impulso continua disponível sem o martelo.
+- As alturas foram calibradas com os valores padrão. Para repetir o percurso, pressione R.
 
 | Tecla | Ação |
 | --- | --- |
@@ -17,13 +16,13 @@ Para testar 180°, reinicie com **R** e segure **K** sobre a pedra central até 
 | Espaço no ar | Salto do raio: com ouro na reserva, gasta meia barra dourada e Mjölnir lança Thor mais alto, flutuando mais tempo |
 | Espaço no ar sem ouro | Pulo azul: Thor ergue Mjölnir e o pouco de energia azul do martelo o puxa para cima (pulo fraco, gasta 1/4 da azul) |
 | ← → no ar | Controlar a direção do pulo |
-| J durante o salto do raio | Golpe no chão: Thor para no ar com o martelo nas duas mãos, mergulha e solta raios pelo chão. Perto de um canto inferior, a pancada gira a sala 90° |
+| J durante o salto do raio | Golpe no chão: Thor para no ar com o martelo nas duas mãos, mergulha e solta raios pelo chão. |
 | J | Golpear ou segurar para carregar |
 | K | Consagrar a pedra |
 | 1 | Equipar ou retirar as luvas. Retirá-las solta o martelo |
 | 2 | Equipar ou retirar o cinto |
 | J ou K perto do martelo | Pegar Mjölnir e equipar as luvas disponíveis |
-| R | Reiniciar a sala |
+| R | Reiniciar a torre |
 
 ## Faça sua versão
 

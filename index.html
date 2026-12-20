@@ -3,7 +3,7 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mjölnir · A sala que gira</title>
+<title>Mjölnir · Torre de saltos</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#ffbf62;--line:#30353c;--muted:#a2abb5}
@@ -68,9 +68,9 @@ input[type=range]{grid-column:span 2;width:100%;height:14px;appearance:none;back
 </style>
 <header>
 <svg style="width:39px;height:39px;color:var(--gold)" viewBox="0 0 32 32"><g transform="rotate(40 16 16)" fill="currentColor" stroke="none"><path d="M4 4h24v10H4zM13 2h6v15h-6zM14 18h4v10h-4zM12 28h8v3h-8z"/><path fill="#15181e" d="M7 5h2v8H7zm16 0h2v8h-2zm-6 0-5 5h4l-1 4 5-6h-4z"/></g></svg>
-<h1>MJÖLNIR</h1><small>SANDBOX V2</small>
+<h1>MJÖLNIR</h1><small>TORRE DE SALTOS</small>
 <nav><a href="" download="mjolnir.html">Baixar HTML</a><a href="https://github.com/Costa-Alexandre/mjolnir-sandbox" target="_blank" rel="noopener">GitHub ↗</a></nav>
-<button id="reset" title="R"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Reiniciar sala</button>
+<button id="reset" title="R"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Reiniciar torre</button>
 </header>
 <main>
 <section>
@@ -81,7 +81,8 @@ input[type=range]{grid-column:span 2;width:100%;height:14px;appearance:none;back
 </div></div>
 <footer>
 <span class="keys"><kbd>←</kbd><kbd>→</kbd> Andar</span>
-<span class="keys"><kbd>Espaço</kbd> Pular</span>
+<span class="keys"><kbd>Espaço</kbd> Pular · repita no ar</span>
+<span class="keys"><kbd>1</kbd> Luvas</span>
 <span class="keys"><kbd>J</kbd> Carregar e golpear</span>
 <span class="keys"><kbd>K</kbd> Consagrar</span>
 </footer>
@@ -126,9 +127,7 @@ const groups={
  ['walkFactor','Velocidade com luvas',.75,.2,1,.05,'×'],
  ['jumpFactor','Altura com luvas',.75,.2,1,.05,'×'],
  ['strain','Esforço sem luvas',1,0,3,.1,'s']],
- 'Giro e impacto':[
- ['turn','Duração do giro',.5,.15,2,.05,'s'],
- ['stop','Duração do hit-stop',.08,0,.4,.01,'s'],
+ 'Impacto':[
  ['shake','Intensidade do tremor',1,0,2,.1,'×']],
  'Movimento':[
  ['gravity','Gravidade',750,200,1600,25,'px/s²'],
@@ -140,7 +139,6 @@ const groups={
  ['blueJumpCost','Custo do pulo azul no ar',25,0,100,5,'%'],
  ['poundHang','Pausa antes do golpe no chão',.25,0,1,.05,'s'],
  ['poundSpeed','Velocidade do golpe no chão',520,200,1200,20,'px/s'],
- ['poundCorner','Canto do golpe no chão',24,0,60,2,'px'],
  ['speed','Velocidade de andar',96,40,250,2,'px/s'],
  ['accel','Aceleração',650,100,2000,25,'px/s²'],
  ['brake','Frenagem',850,100,2000,25,'px/s²'],
@@ -149,8 +147,8 @@ const groups={
  ['fall','Altura mínima',85,0,275,5,'px'],
  ['recover','Tempo de recuperação',.32,0,1,.01,'s']]
 };
-const switches={blueFirst:'Gastar azul primeiro',attached:'Thor preso durante o giro',debug:'Mostrar depuração'};
-const cfg={}, panel=$('.controls'), bindings=[], storageKey='mjolnir.sandbox.v2';
+const switches={blueFirst:'Gastar azul primeiro',debug:'Mostrar depuração'};
+const cfg={}, panel=$('.controls'), bindings=[], storageKey='mjolnir.torre.v1';
 let saved={};
 try{saved=JSON.parse(localStorage.getItem(storageKey))||{}}catch{}
 // Replace the old recharge settings once, keeping the other saved controls.
@@ -205,8 +203,23 @@ $('#copy').onclick=async()=>{
 };
 // Coordinates are relative to the room center. Player position is the center of the boots.
 const H=144, W=7, P=27, dt=1/60, keys=new Set(), queue=[];
+// Height above the starting floor, center, width, suggested jump, recharge on landing.
+const platforms=[
+ [32,48,54,''],[64,98,50,''],[116,41,54,'duplo'],[148,-7,50,''],
+ [200,-67,66,'duplo',true],[292,12,68,'raio'],[332,76,66,'duplo',true],
+ [460,-10,76,'luvas'],[500,-77,60,''],[565,-7,62,'duplo'],
+ [605,60,68,'',true],[735,-35,74,'luvas'],[780,-94,56,''],
+ [848,-22,64,'duplo'],[890,51,78,'topo']
+].map(([height,x,w,kind,recharge],i)=>({height,x,w,kind,recharge,y:H-height,n:i+1}));
+const summit=platforms.at(-1),ceiling=summit.y-106;
+const overlaps=(x,s)=>Math.abs(x-s.x)<s.w/2+W-1;
+// Check the highest crossed ledge first, including during a fast ground pound.
+const surfaces=platforms.slice().reverse();
+const landing=(x,from,to)=>to>=from&&surfaces.find(s=>from<=s.y&&to>=s.y&&overlaps(x,s));
+let camera,won;
 let hammer,bolt,p,orientation,rotation,swing,particles,shake,flash,tick;
 function reset(){
+ camera=0;won=false;
  hammer=null;
  p={reserveTier:1,pulse:0,ownsGloves:true,gloves:true,belt:true,blue:cfg.blueMax,gold:0,regenTicks:0,ritual:0,strain:0,damage:null,energy:0,limit:0,
     x:0,y:H,vx:0,vy:0,dir:1,ground:true,landedHit:-Infinity,peak:H,lock:0,prep:0,held:false,charge:0,stride:0,super:0,blueHop:false,airJumped:false,pound:null,slam:null};
@@ -306,16 +319,18 @@ function impact(){
  const {level,power,corner}=swing;
  const x=corner?p.dir*H:clamp(p.x+17*p.dir,-H,H);
  if(p.ground||level)burst(x,p.y,8+Math.round(power*22),level===2?gold:level?blue:'#dbb582',2+power*3);
- if(level)bolt={x,dir:p.dir,level,start:tick,angle:orientation};
+ if(level)bolt={x,y:p.y,dir:p.dir,level,start:tick,angle:orientation};
  shake=power*5;
- if(level&&corner){
-   rotation={impactTick:tick,start:orientation,sign:p.dir,level,attached:cfg.attached,wait:Math.round(cfg.stop*60),t:0,x:p.x,y:p.y-P/2};
-   flash=7;shake=6;p.vx=p.vy=0;p.ground=false;p.peak=p.y;p.super=0;p.pound=null;p.blueHop=false;
-   swing=null;
- }
 }
-function land(){
- p.y=H;p.vy=0;p.ground=true;
+function land(surface){
+ p.surface=surface||null;p.y=surface?surface.y:H;p.vy=0;p.ground=true;
+ if(surface?.recharge){
+   p.gold=Math.min(cfg.goldMax,Math.max(p.gold,cfg.leapCost));
+   burst(p.x,p.y,14,gold,2);
+ }
+ if(surface===summit&&!won){
+   won=true;burst(p.x,p.y,50,gold,5);burst(p.x,p.y,32,blue,4);
+ }
  if(swing?.air){
    // Finish the uncharged strike before sampling the button for a new charge.
    impact();
@@ -326,55 +341,20 @@ function land(){
  const leap=p.super;p.super=0;p.airJumped=false;p.blueHop=false;
  if(p.pound){
    // Ground pound: the hammer hits the floor, lightning runs along it and the room shakes.
-   p.pound=null;p.slam={x:p.x+10*p.dir,start:tick,dir:p.dir};
+   p.pound=null;p.slam={x:p.x+10*p.dir,y:p.y,start:tick,dir:p.dir};
    shake=14;flash=8;p.vx=0;p.lock=p.duration=12;
-   burst(p.x+10*p.dir,H,40,gold,5);burst(p.x+10*p.dir,H,24,'#fff4ad',3);burst(p.x,H,24,'#b3a995',4);
-   const side=Math.sign(p.x)||p.dir;
-   if(H-W-Math.abs(p.x)<=cfg.poundCorner){
-     // Landing the pound beside a lower corner turns the room 90° toward that wall.
-     p.dir=side;p.lock=0;p.vx=p.vy=0;p.ground=false;p.peak=p.y;
-     bolt={x:side*H,dir:side,level:1,start:tick,angle:orientation};
-     rotation={impactTick:tick,start:orientation,sign:side,level:1,attached:cfg.attached,wait:Math.round(cfg.stop*60)+6,t:0,x:p.x,y:p.y-P/2};
-   }
- }else if(leap)burst(p.x,H,18,gold,3);
- if(H-p.peak>=cfg.fall&&!leap){
+   burst(p.x+10*p.dir,p.y,40,gold,5);burst(p.x+10*p.dir,p.y,24,'#fff4ad',3);burst(p.x,p.y,24,'#b3a995',4);
+ }else if(leap)burst(p.x,p.y,18,gold,3);
+ if(p.y-p.peak>=cfg.fall&&!leap){
    p.lock=p.duration=Math.round(cfg.recover*60);p.vx=0;shake=5;
-   burst(p.x,H,28,'#b3a995',3);
+   burst(p.x,p.y,28,'#b3a995',3);
  }
- p.peak=H;
-}
-function turn(){
- const r=rotation;
- if(r.wait>0){r.wait--;return}
- r.t=Math.min(1,r.t+dt/cfg.turn+1e-12);
- const angle=r.sign*r.level*Math.PI/2*r.t*r.t*(3-2*r.t);
- const c=Math.cos(angle),s=Math.sin(angle);
- orientation=r.start+angle;
- if(r.attached){
-   p.x=r.x*c-r.y*s;p.y=r.x*s+r.y*c+P/2;
-   p.peak=p.y;
- }else{
-   // Project the upright box into the rotating room, then constrain its center.
-   p.vy+=cfg.gravity*dt;
-   const y=p.y-P/2+p.vy*dt;
-   const mx=H-W*Math.abs(c)-P/2*Math.abs(s),my=H-W*Math.abs(s)-P/2*Math.abs(c);
-   const u=clamp(p.x*c+y*s,-mx,mx),v=clamp(y*c-p.x*s,-my,my);
-   p.x=u*c-v*s;p.y=u*s+v*c+P/2;
-   if(p.y-P/2<y-.001)p.vy=0;
-   p.peak=Math.min(p.peak,p.y);
- }
- if(r.t===1){
-   orientation=Math.round(orientation*2/Math.PI+4)%4*Math.PI/2;
-   p.x=clamp(p.x,W-H,H-W);p.y=clamp(p.y,P-H,H);
-   p.peak=Math.min(p.peak,p.y);rotation=null;
-   if(p.y>=H-.001)land();
- }
+ p.peak=p.y;
 }
 function simulate(){
  tick++;flash=Math.max(0,flash-1);shake*=.84;
  particles=particles.filter(q=>{q.x+=q.vx;q.y+=q.vy;q.vy+=.17;return --q.life>0});
  const events=queue.splice(0);
- if(rotation)return turn();
  if(p.strain){p.strain--;return}
  if(p.lock){
    p.lock--;
@@ -384,7 +364,7 @@ function simulate(){
  for(const a of events){
    if(swing)break;
    if(a==='jump'&&p.ground&&!p.prep){
-     if(p.charge)burst(p.x,H,20,p.limit<100?'#9ca8af':p.energy>100?gold:blue,3);
+     if(p.charge)burst(p.x,p.y,20,p.limit<100?'#9ca8af':p.energy>100?gold:blue,3);
      cancelCharge();p.prep=5;
    }else if(a==='jump'&&!p.ground&&!p.prep&&!p.pound&&!p.airJumped)lightningJump();
    if(a==='hit'&&!hammer){
@@ -396,7 +376,7 @@ function simulate(){
    if(a==='release'&&p.held)startSwing();
  }
  if(p.prep>0 && --p.prep===0){
-   p.ground=false;p.peak=H;
+   p.ground=false;p.peak=p.y;
    p.vy=-Math.sqrt(2*gravity()*cfg.jump*(p.gloves?cfg.jumpFactor:1));
  }
  if(p.pound)p.vx=0;
@@ -410,14 +390,19 @@ function simulate(){
    if(Math.abs(p.x)===H-W)p.vx=0;
    p.stride+=Math.abs(p.vx)*dt*.38;
  }else p.vx=0;
+ if(p.ground&&p.surface&&!overlaps(p.x,p.surface)){
+   p.ground=false;p.peak=p.y;
+   if(p.held)cancelCharge();
+ }
  if(p.pound?.hang>0){p.pound.hang--;p.vy=0}
  else if(!p.ground){
-   const fall=gravity();
+   const from=p.y,fall=gravity();
    if(p.pound){p.vy=cfg.poundSpeed;p.y+=p.vy*dt}
    else{p.y+=p.vy*dt+.5*fall*dt*dt;p.vy+=fall*dt}
-   if(p.y<P-H){p.y=P-H;p.vy=0}
+   if(p.y<ceiling+P){p.y=ceiling+P;p.vy=0}
    p.peak=Math.min(p.peak,p.y);
-   if(p.y>=H)land();
+   const surface=landing(p.x,from,p.y);
+   if(surface||p.y>=H)land(surface);
  }
  if(swing){
    swing.age++;
@@ -449,7 +434,7 @@ function lightningJump(){
  p.vy=-Math.sqrt(2*gravity()*cfg.jump*(p.gloves?cfg.jumpFactor:1)*cfg.superJump);
  shake=4;flash=4;burst(p.x+2*p.dir,p.y-38,26,gold,4);burst(p.x+2*p.dir,p.y-38,14,'#fff4ad',2);
 }
-const overStone=()=>!rotation&&orientation===0&&p.ground&&Math.abs(p.x)<=30;
+const overStone=()=>p.y===H&&p.ground&&Math.abs(p.x)<=30;
 const nearHammer=()=>hammer&&Math.hypot(p.x-hammer.x,p.y-7-hammer.y)<=22;
 function drop(){
  if(hammer)return;
@@ -479,20 +464,20 @@ function pickUpHammer(){
 }
 for(const key of ['belt','gloves'])$('#'+key).onclick=()=>equip(key);
 function fallHammer(){
- // Constrain the loose hammer in room space regardless of Thor's attachment.
- const c=Math.cos(orientation),s=Math.sin(orientation);
  hammer.vy+=cfg.gravity*dt;
- const y=hammer.y+hammer.vy*dt;
- const bound=H-7*(Math.abs(c)+Math.abs(s));
- const u=clamp(hammer.x*c+y*s,-bound,bound),v=clamp(y*c-hammer.x*s,-bound,bound);
- hammer.x=u*c-v*s;hammer.y=u*s+v*c;
- if(hammer.y<y-.001)hammer.vy=0;
+ const from=hammer.y+7,to=from+hammer.vy*dt;
+ const surface=landing(hammer.x,from,to);
+ hammer.y=(surface?surface.y:Math.min(H,to))-7;
+ if(surface||to>=H)hammer.vy=0;
 }
 function step(){
  p.blue=Math.min(p.blue,cfg.blueMax);p.gold=Math.min(p.gold,cfg.goldMax);
  p.limit=p.held?cap():0;p.energy=Math.min(p.energy,p.limit);
  const wasBusy=rotation||swing||p.lock||p.strain;
  simulate();
+ const target=clamp(p.y-54,ceiling+H,0);
+ camera=clamp(camera+(target-camera)*.13,p.y-137,p.y+74);
+ camera=clamp(camera,ceiling+H,0);
  if(hammer)fallHammer();
  const canRecover=!wasBusy&&!rotation&&!p.lock&&!p.strain&&!swing&&(p.held||tick-p.landedHit>=8);
  const moving=!p.ground||p.prep>0||p.vx!==0;
@@ -685,7 +670,7 @@ function drawDischarge(){
  const {x,dir,level,start,angle}=bolt,age=tick-start;
  if(age>=13)return;
  const color=level===2?gold:blue;
- g.save();g.rotate(orientation-angle);g.translate(x,H);g.scale(dir,1);
+ g.save();g.rotate(orientation-angle);g.translate(x,bolt.y);g.scale(dir,1);
  g.globalAlpha=Math.min(1,(13-age)/9);
  const size=level===2?1.2:.88;
  g.scale(size,size);
@@ -856,7 +841,7 @@ function hammerLightning(hx,hy,power,leaping){
  glow(hx,hy,5+4*power,'#fffef3'+(on?'ff':'aa'));
  if(leaping){
    // A full strike from Mjölnir to the ceiling pulls Thor upward.
-   strike(hx,hy,hx+((seed%13)-6),-H-p.y,seed,2,3,on?1:.55);
+   strike(hx,hy,hx+((seed%13)-6),camera-160-p.y,seed,2,3,on?1:.55);
    return;
  }
  // While charging, short arcs crackle around the raised hammer head.
@@ -872,7 +857,7 @@ function drawSlam(){
  const age=tick-s.start;
  if(age>=26){p.slam=null;return}
  const fade=Math.min(1,(26-age)/14), reach=Math.min(1,age/6);
- g.save();g.translate(s.x,H);
+ g.save();g.translate(s.x,s.y);
  glow(0,-2,46*fade,'#ffb32d90');
  const seed=Math.floor(tick/2)*53+7;
  for(const side of [-1,1]){
@@ -880,7 +865,7 @@ function drawSlam(){
    strike(0,-1,side*(40+100*reach),-3-((seed+side*5)%7),seed+side*17,1.8,2,fade);
    strike(0,-2,side*(18+30*reach),-30-20*reach,seed+side*29,1.2,1,fade*.8);
  }
- if(age<8)strike(0,0,((seed%9)-4),-H*2,seed+3,2.4,3,1-age/8);
+ if(age<8)strike(0,0,((seed%9)-4),camera-160-s.y,seed+3,2.4,3,1-age/8);
  g.restore();
 }
 function drawEnergy(){
@@ -905,7 +890,7 @@ function drawReserve(){
  const unit=100/canvas.width;
  const size=28*scale;
  const x=clamp(canvas.width/2+p.x*scale-size/2,0,canvas.width-size);
- const y=clamp(canvas.height/2+(p.y-stoneLift(p.x,p.y)-70)*scale,0,canvas.height-size);
+ const y=clamp(canvas.height/2+(p.y-camera-stoneLift(p.x,p.y)-70)*scale,0,canvas.height-size);
  hud.canvas.style.width=size*unit+'%';
  hud.canvas.style.left=x*unit+'%';
  hud.canvas.style.top=y*unit+'%';
@@ -951,15 +936,50 @@ function updatePanel(){
  write('#amber','Ouro '+Math.floor(p.gold)+'%');
  $('#amber').style.opacity=p.belt?1:.45;
  write('#damage','Dano '+(p.damage===null?'—':Number(p.damage.toFixed(2))));
- write('#hint',p.strain?'Sem as luvas, Thor não consegue erguer Mjölnir.':
-   hammer?nearHammer()?(!p.ownsGloves?'J ou K · Tentar erguer Mjölnir sem luvas':p.gloves?'J ou K · Pegar Mjölnir':'J ou K · Equipar as luvas e pegar Mjölnir'):'Aproxime-se de Mjölnir e pressione J ou K para pegá-lo.':
-   p.ritual?(p.gold>=cfg.goldMax?'Reserva dourada completa':p.ritual<=cfg.ritual*60?'Consagrando a pedra…':'Enchendo a reserva dourada…'):
-   p.super&&!p.ground&&!p.pound?'Aperte J no ar para o golpe no chão!':
-   !p.ground&&!p.airJumped&&!p.pound&&canLeap()?'Espaço de novo no ar: salto do raio!':
-   !p.ground&&!p.airJumped&&!p.pound&&p.blue>=cfg.blueJumpCost?'Espaço de novo no ar: pulo azul.':
-   p.held?(p.limit<100?'Recuperando energia para girar…':ready()===2?'Solte para o golpe de 180°':ready()?(p.limit===200?'Solte para 90° ou continue segurando para 180°':'Solte para o golpe de 90°'):'Carregando…'):
-   overStone()&&p.belt&&p.gold<cfg.goldMax?'Segure K sobre a pedra para encher a reserva dourada.':
-   'Segure J e solte de frente para um canto inferior para girar a sala.');
+ const next=platforms[p.surface?.n||0];
+ const tip=next?.kind==='luvas'?'Retire as luvas (1) e use o salto dourado no alto do pulo.':
+   next?.kind==='raio'?'Salto dourado · Aperte Espaço de novo perto do ponto mais alto.':
+   next?.kind==='duplo'?'Salto duplo · Aperte Espaço de novo no alto do pulo.':
+   'Suba até a próxima plataforma · Espaço para pular.';
+ write('#hint',won?'Topo alcançado! Pressione R para repetir a subida.':
+   p.strain?'Sem as luvas, Thor não consegue erguer Mjölnir.':
+   !p.ground?(p.airJumped?'Use ← e → para ajustar o pouso.':canLeap()?'Espaço no ar · Salto dourado':'Espaço no ar · Pulo azul'):
+   next?.kind==='raio'&&!p.belt?'Equipe o cinto (2) para usar o salto dourado.':
+   next?.kind==='luvas'&&!p.gloves&&!p.belt?'Equipe o cinto (2) para usar o salto dourado.':
+   next?.kind==='luvas'&&!p.gloves?'Sem luvas · Use o salto dourado no alto do pulo.':tip);
+}
+function drawTower(){
+ // Tile just the masonry and side walls, keeping the carved base and roof unique.
+ g.drawImage(room,0,40,320,280,-160,-120,320,280);
+ for(let y=-120;y>ceiling;){
+   const h=Math.min(224,y-ceiling);
+   y-=h;
+   g.drawImage(room,0,40,320,h,-160,y,320,h);
+ }
+ g.drawImage(room,0,0,320,16,-160,ceiling-16,320,16);
+ for(const s of platforms){
+   if(Math.abs(s.y-camera)>176)continue;
+   const {x,y,w,kind}=s,l=x-w/2;
+   const color=kind==='luvas'?'#ff9569':kind==='duplo'?blue:kind==='raio'||kind==='topo'?gold:'#b4ced8';
+   rect(l-1,y,w+2,11,'#08101b');rect(l+4,y+11,w-8,3,'#0e1925');
+   for(let j=0;j<w;j+=14){
+     const n=Math.min(14,w-j);
+     rect(l+j,y+2,n-1,7,'#40556a');rect(l+j,y+2,n-1,2,'#64798a');
+     rect(l+j,y+8,n-1,1,'#243342');
+   }
+   rect(l,y,w,2,color);
+   for(const a of [l+4,l+w-5])rect(a,y+5,2,2,color);
+   if(s.recharge){
+     glow(x,y,21,'#ffb53380');
+     line(gold,2,x-6,y+5,x,y+11,x+6,y+5,x,y+1,x-6,y+5);
+   }
+   g.font='bold 8px monospace';g.textAlign='center';g.fillStyle=color;
+   g.fillText(String(s.n).padStart(2,'0'),l+12,y+10);
+   if(kind==='luvas'||kind==='raio'||kind==='topo'){
+     const title=kind==='luvas'?'SEM LUVAS':kind==='raio'?'RAIO':'TOPO';
+     g.fillText(title,x,y-6);
+   }
+ }
 }
 function draw(){
  const size=canvas.width;
@@ -968,25 +988,14 @@ function draw(){
  const scale=(size-14)/320;
  g.scale(scale,scale);
  g.translate(Math.sin(tick*2)*shake*cfg.shake*.45,Math.cos(tick*3)*shake*cfg.shake*.45);
- g.save();g.rotate(orientation);g.drawImage(room,-160,-160);
+ g.save();g.translate(0,-camera);
+ drawTower();
  if(p.ritual){
    glow(0,H+2,30,'#ffac3360');
    carve(thorn,-3,H-3,'#fff6b8');
  }
- if(cfg.debug){g.strokeStyle='#7aff99';g.strokeRect(-H,-H,H*2,H*2)}
- g.restore();
- g.save();g.rotate(orientation);g.beginPath();g.rect(-H,-H,H*2,H*2);g.clip();g.rotate(-orientation);
- if(!rotation){
-   for(const side of [-1,1]){
-     g.save();g.scale(side,1);g.translate(H,H);
-     glow(0,0,36,'#ff9a3166');
-     const color=p.dir===side&&H-W-side*p.x<=cfg.reach&&ready()?(ready()===2?'#fff3a5':blue):gold;
-     line(color,2,-18,-2,-2,-2,-2,-18);
-     line(color,1.5,-14,-8,-8,-8,-8,-14);
-     g.restore();
-   }
-   rect(p.x-10,H-stoneLift(p.x,H)-2,20,2,'#06091288');
- }
+ g.beginPath();g.rect(-H,ceiling,H*2,H-ceiling);g.clip();
+ if(p.ground)rect(p.x-10,p.y-stoneLift(p.x,p.y)-2,20,2,'#06091288');
  g.save();g.translate(0,-stoneLift(p.x,p.y));
  hero();
  drawSlam();
@@ -997,7 +1006,14 @@ function draw(){
  }
  for(const q of particles)rect(q.x,q.y-stoneLift(q.x,q.y),2,1,q.color);
  g.restore();
- if(flash){g.globalAlpha=flash*.055;rect(-160,-160,320,320,'white')}
+ if(flash){g.globalAlpha=flash*.055;rect(-160,-160,320,320,'white');g.globalAlpha=1}
+ g.font='bold 9px monospace';g.textAlign='left';
+ rect(-138,-140,84,15,'#09141eed');g.fillStyle=won?gold:blue;
+ g.fillText(won?'TOPO  •  15/15':Math.round(H-p.y)+' / '+summit.height+' px',-133,-129);
+ if(won&&p.surface===summit&&p.ground){
+   rect(-74,110,148,20,'#08121bee');g.fillStyle=gold;g.textAlign='center';
+   g.fillText('TOPO ALCANÇADO · R',0,123);
+ }
  g.restore();
  if(cfg.debug){
    rect(8,8,Math.min(277,size*.77),36,'#060912e6');g.font='10px monospace';g.fillStyle=blue;
