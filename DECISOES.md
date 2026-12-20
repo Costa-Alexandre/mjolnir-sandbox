@@ -80,3 +80,7 @@ As plataformas 5, 7 e 11 garantem pelo menos uma carga de salto dourado ao pousa
 ## 2026-12-20 · Plataformas de montanha
 
 Branch `torre-de-saltos`. A subida passa por terra com raízes, pedra exposta e neve. As faces irregulares ficam abaixo do plano de pouso para preservar os saltos calibrados. A arte é gerada uma vez por plataforma com uma semente fixa. Isso mantém o contorno estável e evita redesenhar cada fragmento a cada quadro. As medidas e os ajustes do painel permanecem iguais.
+
+## 2026-12-20 · Uncial Antiqua
+
+Branch `torre-de-saltos`. Os números das plataformas, as inscrições, a altura, a chegada e o título usam Uncial Antiqua. As dicas e os ajustes preservam a fonte de leitura. O HTML inclui a fonte original e a licença SIL OFL 1.1 para funcionar offline e na prévia isolada.
