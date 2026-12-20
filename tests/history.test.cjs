@@ -1,0 +1,57 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+
+test('publish, update and prune the history without changing playable refs', t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mjolnir-index-'));
+  t.after(() => fs.rmSync(cwd, {recursive:true, force:true}));
+  const run = (cmd, ...args) => execFileSync(cmd, args, {cwd, encoding:'utf8', stdio:['ignore','pipe','pipe']});
+  const git = (...args) => run('git', ...args).trim();
+  const write = (file, data) => fs.writeFileSync(path.join(cwd,file), data);
+  const generate = () => {
+    const json = run('python3', path.resolve(__dirname, '../scripts/generate-history.py'));
+    write('history.json', json);
+    assert.ok(!json.includes('@users.noreply.github.com'));
+    return JSON.parse(json);
+  };
+  const publish = () => run('bash', path.resolve(__dirname, '../scripts/publish-history.sh'));
+  git('init','-b','main');
+  git('config','user.name','Test');
+  git('config','user.email','123+tester@users.noreply.github.com');
+  git('config','commit.gpgsign','false');
+  git('init','--bare','remote.git');
+  git('remote','add','origin',path.join(cwd,'remote.git'));
+  git('commit','--allow-empty','-m','Initial');
+  git('push','origin','main');
+  const main = git('rev-parse','main');
+  const first = generate();
+  assert.equal(first.commits[0].login,'tester');
+  publish();
+  const ref = 'origin/mjolnir-history';
+  const originalIndex = git('rev-parse',ref);
+  assert.deepEqual(JSON.parse(git('show',ref+':history.json')),first);
+  assert.equal(git('ls-tree','--name-only',ref),'history.json');
+  assert.deepEqual(generate(),first);
+  publish();
+  assert.equal(git('rev-parse',ref),originalIndex);
+
+  git('switch','-c','tester/salto');
+  write('BRANCH.json',JSON.stringify({branch:'tester/salto',resumo:'Salto novo'}));
+  git('add','BRANCH.json');
+  git('commit','-m','Descrição alternativa');
+  git('push','origin','HEAD:tester/salto','HEAD:outro');
+  const second = generate();
+  assert.equal(second.commits.length,2);
+  assert.equal(second.branches.find(b=>b.name==='tester/salto').summary,'Salto novo');
+  assert.equal(second.branches.find(b=>b.name==='outro').summary,'Descrição alternativa');
+  publish();
+  assert.equal(git('rev-parse',ref+'^'),originalIndex);
+  git('push','origin','--delete','outro','tester/salto');
+  assert.deepEqual(generate(),first);
+  publish();
+  assert.equal(git('rev-parse','origin/main'),main);
+  assert.deepEqual(JSON.parse(git('show',ref+':history.json')),first);
+});

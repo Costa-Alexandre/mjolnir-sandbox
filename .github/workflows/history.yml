@@ -1,0 +1,32 @@
+name: Histórico dos branches
+on:
+  push:
+    branches-ignore: [mjolnir-history]
+  create:
+  delete:
+  workflow_dispatch:
+  # Pushes to older branches without this workflow are reconciled here.
+  schedule:
+    - cron: '17,47 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-branch-history
+  cancel-in-progress: false
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - name: Gerar índice a partir dos branches remotos
+        run: |
+          git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          python3 scripts/generate-history.py > history.json
+      - name: Publicar apenas o índice
+        run: bash scripts/publish-history.sh
